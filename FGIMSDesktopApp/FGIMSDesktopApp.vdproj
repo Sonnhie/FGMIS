@@ -27919,8 +27919,8 @@
             }
             "{1FB2D0AE-D3B9-43D4-B9DD-F88EC61E35DE}:_478FB609016A4DB18AC56B6DE2D0970C"
             {
-            "SourcePath" = "8:..\\..\\..\\..\\Downloads\\Gemini_Generated_Image_1ocx4m1ocx4m1ocx.ico"
-            "TargetName" = "8:Gemini_Generated_Image_1ocx4m1ocx4m1ocx.ico"
+            "SourcePath" = "8:..\\FGScanner\\Assets\\Brand\\fgims-logo.ico"
+            "TargetName" = "8:fgims-logo.ico"
             "Tag" = "8:"
             "Folder" = "8:_200E7CE8AC5D43C3A5530216F921F48C"
             "Condition" = "8:"
@@ -30313,8 +30313,8 @@
             }
             "{1FB2D0AE-D3B9-43D4-B9DD-F88EC61E35DE}:_72504B1F9B2F4864B67AC22752966CCF"
             {
-            "SourcePath" = "8:..\\..\\..\\..\\Downloads\\Gemini_Generated_Image_p2gwzxp2gwzxp2gw.ico"
-            "TargetName" = "8:Gemini_Generated_Image_p2gwzxp2gwzxp2gw.ico"
+            "SourcePath" = "8:..\\FGScanner\\Assets\\Brand\\fgims-logo.ico"
+            "TargetName" = "8:fgims-logo-legacy.ico"
             "Tag" = "8:"
             "Folder" = "8:_200E7CE8AC5D43C3A5530216F921F48C"
             "Condition" = "8:"
@@ -39436,7 +39436,7 @@
         "Keywords" = "8:"
         "ARPCOMMENTS" = "8:"
         "ARPURLINFOABOUT" = "8:"
-        "ARPPRODUCTICON" = "8:"
+        "ARPPRODUCTICON" = "8:_478FB609016A4DB18AC56B6DE2D0970C"
         "ARPIconIndex" = "3:0"
         "SearchPath" = "8:"
         "UseSystemSearchPath" = "11:TRUE"

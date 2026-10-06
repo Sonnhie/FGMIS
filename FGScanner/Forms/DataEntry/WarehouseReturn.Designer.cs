@@ -126,6 +126,7 @@
             // 
             // GenerateReturnSlipBtn
             // 
+            GenerateReturnSlipBtn.ForeColor = System.Drawing.Color.White;
             GenerateReturnSlipBtn.Location = new System.Drawing.Point(350, 255);
             GenerateReturnSlipBtn.Name = "GenerateReturnSlipBtn";
             GenerateReturnSlipBtn.Size = new System.Drawing.Size(92, 27);
@@ -149,12 +150,13 @@
             ClearButton.Name = "ClearButton";
             ClearButton.Size = new System.Drawing.Size(92, 27);
             ClearButton.TabIndex = 11;
-            ClearButton.Text = "Clear Upload";
+            ClearButton.Text = "Clear";
             ClearButton.UseVisualStyleBackColor = true;
             ClearButton.Click += ClearButton_Click;
             // 
             // UploadItemButton
             // 
+            UploadItemButton.ForeColor = System.Drawing.Color.White;
             UploadItemButton.Location = new System.Drawing.Point(146, 254);
             UploadItemButton.Name = "UploadItemButton";
             UploadItemButton.Size = new System.Drawing.Size(92, 27);

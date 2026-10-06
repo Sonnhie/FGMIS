@@ -935,8 +935,10 @@ namespace FGScanner.Repositories
         public async Task<List<ActualInventory>> GetRackQuantity(string warehouseid)
         {
             var result = await _context.ActualInventories
-                        .Where(x => x.WhId == warehouseid)
-                        .GroupBy(x => x.Location)
+                        .Where(x => x.WhId == warehouseid &&
+                                    x.Location != null &&
+                                    x.Quantity > 0)
+                        .GroupBy(x => x.Location.Trim().ToUpper())
                         .Select(x => new ActualInventory
                         {
                             Location = x.Key,
@@ -948,7 +950,12 @@ namespace FGScanner.Repositories
 
         public async Task<string> GetRackCustomer(string location, string warehouseid)
         {
-            var result = await _context.ActualInventories.FirstOrDefaultAsync(x => x.Location == location && x.WhId == warehouseid);
+            string normalizedLocation = (location ?? string.Empty).Trim().ToUpper();
+            var result = await _context.ActualInventories.FirstOrDefaultAsync(x =>
+                x.Location != null &&
+                x.Location.Trim().ToUpper() == normalizedLocation &&
+                x.WhId == warehouseid &&
+                x.Quantity > 0);
             return result?.Customer ?? "";
         }
 
@@ -973,8 +980,12 @@ namespace FGScanner.Repositories
 
         public async Task<int> GetRackQty(string location, string warehouseid)
         {
+            string normalizedLocation = (location ?? string.Empty).Trim().ToUpper();
             var result = await _context.ActualInventories
-                         .Where(x => x.Location == location && x.WhId == warehouseid)
+                         .Where(x => x.Location != null &&
+                                     x.Location.Trim().ToUpper() == normalizedLocation &&
+                                     x.WhId == warehouseid &&
+                                     x.Quantity > 0)
                          .SumAsync(x => x.Quantity);
             return result;
         }
@@ -982,8 +993,11 @@ namespace FGScanner.Repositories
         public async Task<List<ActualInventory>> GetItemByPartnumber(string partnumber, string warehouseid)
         {
             var MappedList = await _context.ActualInventories
-                            .Where(x => x.Partnumber == partnumber && x.WhId == warehouseid)
-                            .GroupBy(x => x.Location )
+                            .Where(x => x.Partnumber == partnumber &&
+                                        x.WhId == warehouseid &&
+                                        x.Location != null &&
+                                        x.Quantity > 0)
+                            .GroupBy(x => x.Location.Trim().ToUpper())
                             .Select(x => new ActualInventory
                             {
                                 Location = x.Key,
@@ -997,17 +1011,23 @@ namespace FGScanner.Repositories
 
         public async Task<List<ActualInventory>> GetItemByLocation(string location, string warehouseid)
         {
-            var transactions = await _context.TransactionHistories
+            string normalizedLocation = (location ?? string.Empty).Trim().ToUpper();
+
+            // The rack viewer must use the same current-inventory snapshot that
+            // drives its rack counts. Rebuilding a balance from transaction history
+            // here can disagree after transfers, corrections, or legacy location
+            // values with inconsistent casing/whitespace.
+            var inventory = await _context.ActualInventories
                 .AsNoTracking()
-                .Where(transaction =>
-                    transaction.Location == location &&
-                    transaction.WhId == warehouseid &&
-                    transaction.Quantity > 0 &&
-                    (transaction.TransactionType == "IN" || transaction.TransactionType == "OUT"))
+                .Where(item =>
+                    item.Location != null &&
+                    item.Location.Trim().ToUpper() == normalizedLocation &&
+                    item.WhId == warehouseid &&
+                    item.Quantity > 0)
                 .ToListAsync();
 
-            var partnumbers = transactions
-                .Select(transaction => transaction.Partnumber)
+            var partnumbers = inventory
+                .Select(item => item.Partnumber)
                 .Distinct()
                 .ToList();
             var productPps = await _context.Products
@@ -1015,56 +1035,43 @@ namespace FGScanner.Repositories
                 .Where(product => partnumbers.Contains(product.Partnumber))
                 .ToDictionaryAsync(product => product.Partnumber, product => product.Pps);
 
-            var movements = transactions.Select(transaction =>
+            var currentStock = inventory.Select(item =>
             {
-                productPps.TryGetValue(transaction.Partnumber, out int pps);
-                string movementCategory = GetLedgerCategory(
-                    transaction.TransactionType,
-                    transaction.ControlNumber,
-                    transaction.Remarks);
-                int boxes = InventoryPpsUtility.GetLedgerBoxQuantity(movementCategory, transaction.Box);
+                productPps.TryGetValue(item.Partnumber, out int pps);
                 string ppsType = InventoryPpsUtility.GetPpsType(
-                    transaction.Quantity,
-                    boxes,
+                    item.Quantity,
+                    item.TotalBox,
                     pps,
-                    transaction.Remarks);
-                int direction = transaction.TransactionType == "IN" ? 1 : -1;
+                    item.Remarks);
 
                 return new
                 {
-                    transaction.Partnumber,
-                    transaction.ProdDate,
-                    transaction.ProdVer,
-                    transaction.CustomerId,
-                    transaction.WhId,
-                    PpsType = string.IsNullOrWhiteSpace(ppsType) ? "BPPS" : ppsType,
-                    Quantity = direction * transaction.Quantity,
-                    Boxes = direction * boxes
+                    Item = item,
+                    PpsType = string.IsNullOrWhiteSpace(ppsType) ? "BPPS" : ppsType
                 };
             });
 
-            return movements
-                .GroupBy(movement => new
+            return currentStock
+                .GroupBy(item => new
                 {
-                    movement.Partnumber,
-                    movement.ProdDate,
-                    movement.ProdVer,
-                    movement.CustomerId,
-                    movement.WhId,
-                    movement.PpsType
+                    item.Item.Partnumber,
+                    item.Item.ProdDate,
+                    item.Item.ProdVer,
+                    item.Item.Customer,
+                    item.Item.WhId,
+                    item.PpsType
                 })
                 .Select(group => new ActualInventory
                 {
                     Partnumber = group.Key.Partnumber,
                     ProdDate = group.Key.ProdDate,
                     ProdVer = group.Key.ProdVer,
-                    Customer = group.Key.CustomerId,
-                    Quantity = group.Sum(movement => movement.Quantity),
-                    TotalBox = Math.Max(group.Sum(movement => movement.Boxes), 0),
+                    Customer = group.Key.Customer,
+                    Quantity = group.Sum(item => item.Item.Quantity),
+                    TotalBox = Math.Max(group.Sum(item => item.Item.TotalBox), 0),
                     Remarks = group.Key.PpsType,
                     WhId = group.Key.WhId
                 })
-                .Where(item => item.Quantity > 0)
                 .OrderBy(item => item.ProdDate)
                 .ThenBy(item => item.Partnumber)
                 .ThenBy(item => item.Remarks)

@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using System.Windows.Forms.DataVisualization.Charting;
@@ -17,18 +18,20 @@ namespace FGScanner.UI
 
         private static readonly Font StandardFont = new("Segoe UI", 9F, FontStyle.Regular);
         private static readonly Font EmphasisFont = new("Segoe UI Semibold", 9F, FontStyle.Bold);
+        private static readonly Font SectionFont = new("Segoe UI Semibold", 9.5F, FontStyle.Bold);
 
-        private static readonly Color Canvas = Color.FromArgb(245, 247, 250);
+        private static readonly Color Canvas = Color.FromArgb(244, 247, 251);
         private static readonly Color Surface = Color.White;
-        private static readonly Color Primary = Color.FromArgb(29, 78, 145);
-        private static readonly Color PrimaryHover = Color.FromArgb(21, 63, 118);
-        private static readonly Color Secondary = Color.FromArgb(232, 237, 245);
-        private static readonly Color SecondaryHover = Color.FromArgb(217, 226, 239);
-        private static readonly Color Danger = Color.FromArgb(185, 28, 28);
-        private static readonly Color DangerHover = Color.FromArgb(153, 27, 27);
-        private static readonly Color TextPrimary = Color.FromArgb(31, 41, 55);
-        private static readonly Color TextMuted = Color.FromArgb(75, 85, 99);
-        private static readonly Color Border = Color.FromArgb(218, 226, 237);
+        private static readonly Color Navigation = Color.FromArgb(15, 42, 74);
+        private static readonly Color Primary = Color.FromArgb(22, 78, 122);
+        private static readonly Color PrimaryHover = Color.FromArgb(18, 63, 99);
+        private static readonly Color Secondary = Color.FromArgb(235, 241, 247);
+        private static readonly Color SecondaryHover = Color.FromArgb(219, 229, 240);
+        private static readonly Color Danger = Color.FromArgb(220, 38, 38);
+        private static readonly Color DangerHover = Color.FromArgb(185, 28, 28);
+        private static readonly Color TextPrimary = Color.FromArgb(23, 32, 51);
+        private static readonly Color TextMuted = Color.FromArgb(102, 112, 133);
+        private static readonly Color Border = Color.FromArgb(216, 225, 236);
 
         /// <summary>
         /// Styles a form or user control and any present or future child controls.
@@ -39,6 +42,13 @@ namespace FGScanner.UI
             if (root == null || root.IsDisposed)
             {
                 return;
+            }
+
+            if (root is Form form)
+            {
+                AppBrand.Apply(form);
+                form.BackColor = Canvas;
+                form.Font = StandardFont;
             }
 
             root.SuspendLayout();
@@ -114,8 +124,7 @@ namespace FGScanner.UI
                     StyleNumericUpDown(numericUpDown);
                     break;
                 case GroupBox groupBox:
-                    groupBox.ForeColor = TextPrimary;
-                    groupBox.Font = EmphasisFont;
+                    StyleGroupBox(groupBox);
                     break;
                 case FlowLayoutPanel flowPanel:
                     flowPanel.BackColor = Canvas;
@@ -141,6 +150,15 @@ namespace FGScanner.UI
                 case Label label:
                     StyleLabel(label);
                     break;
+                case CheckBox checkBox:
+                    StyleCheckBox(checkBox);
+                    break;
+                case RadioButton radioButton:
+                    StyleRadioButton(radioButton);
+                    break;
+                case TabControl tabControl:
+                    StyleTabControl(tabControl);
+                    break;
                 case PictureBox pictureBox:
                     StyleActionPictureBox(pictureBox);
                     break;
@@ -164,13 +182,8 @@ namespace FGScanner.UI
                 return;
             }
 
-            // Don't restyle buttons with images (like custom icon buttons)
+            // Keep dedicated icon-only window controls unchanged.
             if (button.Image != null)
-            {
-                return;
-            }
-
-            if (!HasNeutralBackground(button.BackColor))
             {
                 return;
             }
@@ -180,14 +193,19 @@ namespace FGScanner.UI
             button.FlatAppearance.BorderSize = 0;
             button.Font = EmphasisFont;
             button.Cursor = Cursors.Hand;
-            button.MinimumSize = new Size(Math.Min(button.Width, 96), Math.Max(button.Height, 32));
-            button.Padding = new Padding(10, 0, 10, 0);
+            button.MinimumSize = Size.Empty;
+            button.Padding = new Padding(4, 0, 4, 0);
+            button.AutoEllipsis = true;
+            FitButtonText(button);
+            button.Resize += (_, _) => ApplyRoundedRegion(button, 7);
+            ApplyRoundedRegion(button, 7);
 
             string text = button.Text ?? string.Empty;
             string name = button.Name ?? string.Empty;
             string token = $"{text} {name}".ToUpperInvariant();
 
-            if (token.Contains("CANCEL") || token.Contains("DELETE") || token.Contains("DEDUCT") || token.Equals("OUT"))
+            if (token.Contains("DELETE") || token.Contains("DEDUCT") || token.Contains("REMOVE") || token.Equals("OUT") 
+                || token.Equals("UPLOAD") || token.Equals("GENERATE"))
             {
                 button.BackColor = Danger;
                 button.ForeColor = Color.White;
@@ -196,10 +214,13 @@ namespace FGScanner.UI
                 return;
             }
 
-            if (token.Contains("CLEAR") || token.Contains("PREV") || token.Contains("NEXT") || token.Contains("SELECT FILE") || token.Contains("CLOSE"))
+            if (token.Contains("CLEAR") || token.Contains("PREV") || token.Contains("NEXT") ||
+                token.Contains("SELECT FILE") || token.Contains("CLOSE") || token.Contains("CANCEL"))
             {
                 button.BackColor = Secondary;
                 button.ForeColor = Primary;
+                button.FlatAppearance.BorderSize = 1;
+                button.FlatAppearance.BorderColor = Border;
                 button.FlatAppearance.MouseOverBackColor = SecondaryHover;
                 button.FlatAppearance.MouseDownBackColor = SecondaryHover;
                 return;
@@ -211,22 +232,52 @@ namespace FGScanner.UI
             button.FlatAppearance.MouseDownBackColor = PrimaryHover;
         }
 
+        private static void FitButtonText(Button button)
+        {
+            if (string.IsNullOrWhiteSpace(button.Text) || button.Width <= 0)
+            {
+                return;
+            }
+
+            int availableWidth = Math.Max(1, button.ClientSize.Width - button.Padding.Horizontal - 6);
+            foreach (float size in new[] { 9F, 8.5F, 8F, 7.5F })
+            {
+                Font candidate = new("Segoe UI Semibold", size, FontStyle.Bold);
+                Size measured = TextRenderer.MeasureText(
+                    button.Text,
+                    candidate,
+                    Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+
+                if (measured.Width <= availableWidth)
+                {
+                    button.Font = candidate;
+                    return;
+                }
+
+                candidate.Dispose();
+            }
+        }
+
         private static void StyleTextBox(TextBox textBox)
         {
-            textBox.BackColor = textBox.ReadOnly ? Color.FromArgb(249, 250, 251) : Surface;
+            textBox.Font = StandardFont;
+            textBox.BackColor = textBox.ReadOnly ? Color.FromArgb(238, 242, 247) : Surface;
             textBox.ForeColor = TextPrimary;
             textBox.BorderStyle = BorderStyle.FixedSingle;
         }
 
         private static void StyleComboBox(ComboBox comboBox)
         {
+            comboBox.Font = StandardFont;
             comboBox.BackColor = Surface;
             comboBox.ForeColor = TextPrimary;
-            comboBox.FlatStyle = FlatStyle.Flat;
+            comboBox.FlatStyle = FlatStyle.Standard;
         }
 
         private static void StyleDateTimePicker(DateTimePicker dateTimePicker)
         {
+            dateTimePicker.Font = StandardFont;
             dateTimePicker.CalendarForeColor = TextPrimary;
             dateTimePicker.CalendarMonthBackground = Surface;
             dateTimePicker.CalendarTitleBackColor = Primary;
@@ -235,6 +286,7 @@ namespace FGScanner.UI
 
         private static void StyleNumericUpDown(NumericUpDown numericUpDown)
         {
+            numericUpDown.Font = StandardFont;
             numericUpDown.BackColor = Surface;
             numericUpDown.ForeColor = TextPrimary;
             numericUpDown.BorderStyle = BorderStyle.FixedSingle;
@@ -245,6 +297,7 @@ namespace FGScanner.UI
             grid.BackgroundColor = Surface;
             grid.BorderStyle = BorderStyle.None;
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.GridColor = Border;
             grid.EnableHeadersVisualStyles = false;
             grid.RowHeadersVisible = false;
@@ -253,12 +306,12 @@ namespace FGScanner.UI
             // Preserve each screen's existing selection behavior. Some reports use
             // multi-cell selection to calculate totals in their current event handlers.
             grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-            grid.RowTemplate.Height = Math.Max(grid.RowTemplate.Height, 30);
+            grid.RowTemplate.Height = Math.Max(grid.RowTemplate.Height, 34);
             grid.DefaultCellStyle = new DataGridViewCellStyle
             {
                 BackColor = Surface,
                 ForeColor = TextPrimary,
-                SelectionBackColor = Color.FromArgb(219, 234, 254),
+                SelectionBackColor = Color.FromArgb(224, 242, 254),
                 SelectionForeColor = TextPrimary,
                 Padding = new Padding(6, 0, 6, 0),
                 Font = StandardFont
@@ -267,22 +320,22 @@ namespace FGScanner.UI
             {
                 BackColor = Color.FromArgb(249, 250, 251),
                 ForeColor = TextPrimary,
-                SelectionBackColor = Color.FromArgb(219, 234, 254),
+                SelectionBackColor = Color.FromArgb(224, 242, 254),
                 SelectionForeColor = TextPrimary,
                 Padding = new Padding(6, 0, 6, 0),
                 Font = StandardFont
             };
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Primary,
+                BackColor = Navigation,
                 ForeColor = Color.White,
-                SelectionBackColor = Primary,
+                SelectionBackColor = Navigation,
                 SelectionForeColor = Color.White,
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 Font = EmphasisFont,
                 Padding = new Padding(6, 0, 6, 0)
             };
-            grid.ColumnHeadersHeight = Math.Max(grid.ColumnHeadersHeight, 34);
+            grid.ColumnHeadersHeight = Math.Max(grid.ColumnHeadersHeight, 38);
 
             // Ensure tables with many columns remain scrollable horizontally and readable
             grid.DataBindingComplete += (sender, e) =>
@@ -405,6 +458,13 @@ namespace FGScanner.UI
 
         private static void StylePanel(Panel panel)
         {
+            if (IsNavigationHeader(panel))
+            {
+                panel.BackColor = Navigation;
+                panel.Height = Math.Max(panel.Height, 52);
+                return;
+            }
+
             if (!HasNeutralBackground(panel.BackColor))
             {
                 return;
@@ -418,6 +478,13 @@ namespace FGScanner.UI
 
             panel.BackColor = Surface;
             panel.Paint += PaintSurfaceBorder;
+        }
+
+        private static bool IsNavigationHeader(Panel panel)
+        {
+            return panel != null &&
+                   panel.Dock == DockStyle.Top &&
+                   (panel.Name.Equals("panel2", StringComparison.OrdinalIgnoreCase) || panel.Height <= 64);
         }
 
         private static void PaintSurfaceBorder(object sender, PaintEventArgs eventArgs)
@@ -435,15 +502,24 @@ namespace FGScanner.UI
             menuStrip.BackColor = Surface;
             menuStrip.ForeColor = TextPrimary;
             menuStrip.Font = EmphasisFont;
-            menuStrip.Padding = new Padding(12, 4, 12, 4);
+            menuStrip.AutoSize = true;
+            menuStrip.Padding = new Padding(14, 7, 14, 7);
             menuStrip.Renderer = new ToolStripProfessionalRenderer(new EnterpriseColorTable());
             StyleToolStripItems(menuStrip.Items);
+
+            foreach (ToolStripItem item in menuStrip.Items)
+            {
+                item.Font = EmphasisFont;
+                item.Padding = new Padding(10, 3, 10, 3);
+            }
         }
 
         private static void StyleStatusStrip(StatusStrip statusStrip)
         {
             statusStrip.BackColor = Surface;
             statusStrip.ForeColor = TextMuted;
+            statusStrip.Font = StandardFont;
+            statusStrip.Padding = new Padding(8, 3, 8, 3);
             statusStrip.SizingGrip = false;
             statusStrip.Renderer = new ToolStripProfessionalRenderer(new EnterpriseColorTable());
             StyleToolStripItems(statusStrip.Items);
@@ -453,6 +529,8 @@ namespace FGScanner.UI
         {
             toolStrip.BackColor = Surface;
             toolStrip.ForeColor = TextPrimary;
+            toolStrip.Font = StandardFont;
+            toolStrip.Padding = new Padding(8, 4, 8, 4);
             toolStrip.Renderer = new ToolStripProfessionalRenderer(new EnterpriseColorTable());
             StyleToolStripItems(toolStrip.Items);
         }
@@ -463,7 +541,7 @@ namespace FGScanner.UI
             {
                 item.ForeColor = TextPrimary;
                 item.Font = StandardFont;
-                item.Padding = new Padding(4, 1, 4, 1);
+                item.Padding = new Padding(6, 3, 6, 3);
 
                 if (item is ToolStripDropDownItem dropDownItem)
                 {
@@ -496,8 +574,23 @@ namespace FGScanner.UI
 
         private static void StyleLabel(Label label)
         {
+            if (label.Parent is Panel parentPanel && IsNavigationHeader(parentPanel))
+            {
+                label.ForeColor = Color.White;
+                label.BackColor = Color.Transparent;
+                label.Font = label.Font.Bold ? EmphasisFont : StandardFont;
+                return;
+            }
+
             if (!HasNeutralBackground(label.BackColor))
             {
+                return;
+            }
+
+            if (label.Font.Size >= 13F)
+            {
+                label.Font = new Font("Segoe UI Semibold", label.Font.Size, FontStyle.Bold);
+                label.ForeColor = Navigation;
                 return;
             }
 
@@ -506,6 +599,61 @@ namespace FGScanner.UI
             {
                 label.ForeColor = TextPrimary;
             }
+        }
+
+        private static void StyleGroupBox(GroupBox groupBox)
+        {
+            groupBox.BackColor = Surface;
+            groupBox.ForeColor = Navigation;
+            groupBox.Font = SectionFont;
+        }
+
+        private static void StyleCheckBox(CheckBox checkBox)
+        {
+            checkBox.Font = StandardFont;
+            checkBox.ForeColor = TextPrimary;
+            checkBox.FlatStyle = FlatStyle.Flat;
+            checkBox.Cursor = Cursors.Hand;
+        }
+
+        private static void StyleRadioButton(RadioButton radioButton)
+        {
+            radioButton.Font = StandardFont;
+            radioButton.ForeColor = TextPrimary;
+            radioButton.FlatStyle = FlatStyle.Flat;
+            radioButton.Cursor = Cursors.Hand;
+        }
+
+        private static void StyleTabControl(TabControl tabControl)
+        {
+            tabControl.Font = EmphasisFont;
+            tabControl.DrawMode = TabDrawMode.Normal;
+
+            foreach (TabPage page in tabControl.TabPages)
+            {
+                page.BackColor = Canvas;
+                page.ForeColor = TextPrimary;
+            }
+        }
+
+        private static void ApplyRoundedRegion(Control control, int radius)
+        {
+            if (control.Width <= 0 || control.Height <= 0)
+            {
+                return;
+            }
+
+            int diameter = Math.Min(radius * 2, Math.Min(control.Width, control.Height));
+            using GraphicsPath path = new();
+            path.AddArc(0, 0, diameter, diameter, 180, 90);
+            path.AddArc(control.Width - diameter, 0, diameter, diameter, 270, 90);
+            path.AddArc(control.Width - diameter, control.Height - diameter, diameter, diameter, 0, 90);
+            path.AddArc(0, control.Height - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+
+            Region previousRegion = control.Region;
+            control.Region = new Region(path);
+            previousRegion?.Dispose();
         }
 
         private static void StyleActionPictureBox(PictureBox pictureBox)
@@ -619,7 +767,7 @@ namespace FGScanner.UI
                 return true;
             }
 
-            if (System.Text.RegularExpressions.Regex.IsMatch(button.Text ?? string.Empty, @"^[A-Z0-9-]+-d{2}$"))
+            if (System.Text.RegularExpressions.Regex.IsMatch(button.Text ?? string.Empty, @"^[A-Z0-9-]+-\d{2}$"))
             {
                 return true;
             }
@@ -639,12 +787,18 @@ namespace FGScanner.UI
             public override Color ImageMarginGradientBegin => Surface;
             public override Color ImageMarginGradientMiddle => Surface;
             public override Color ImageMarginGradientEnd => Surface;
-            public override Color MenuItemSelected => Color.FromArgb(219, 234, 254);
-            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(219, 234, 254);
-            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(219, 234, 254);
-            public override Color MenuItemBorder => Color.FromArgb(191, 219, 254);
-            public override Color ButtonSelectedHighlight => Color.FromArgb(219, 234, 254);
-            public override Color ButtonSelectedHighlightBorder => Color.FromArgb(191, 219, 254);
+            public override Color MenuItemSelected => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemBorder => Color.FromArgb(125, 211, 252);
+            public override Color MenuItemPressedGradientBegin => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemPressedGradientMiddle => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemPressedGradientEnd => Color.FromArgb(224, 242, 254);
+            public override Color ButtonSelectedHighlight => Color.FromArgb(224, 242, 254);
+            public override Color ButtonSelectedHighlightBorder => Color.FromArgb(125, 211, 252);
+            public override Color ToolStripBorder => Border;
+            public override Color SeparatorDark => Border;
+            public override Color SeparatorLight => Surface;
             public override Color StatusStripGradientBegin => Surface;
             public override Color StatusStripGradientEnd => Surface;
         }

@@ -66,6 +66,16 @@ namespace FGScanner.Forms.Viewer
                     _selectedLocation = null;
                     ApplyRackEmphasis();
                 });
+            ViewerPresentation.ConfigureRackLegend(
+                this,
+                panel3,
+                panel2,
+                label6,
+                label7,
+                label8,
+                label3,
+                label4,
+                label5);
 
             _userid = userid;
             _dbContext = new();

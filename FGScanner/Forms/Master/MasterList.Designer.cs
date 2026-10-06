@@ -105,7 +105,7 @@
             BtnPrev.Name = "BtnPrev";
             BtnPrev.Size = new System.Drawing.Size(88, 36);
             BtnPrev.TabIndex = 38;
-            BtnPrev.Text = "Prev Page";
+            BtnPrev.Text = "Previous";
             BtnPrev.UseVisualStyleBackColor = true;
             BtnPrev.Click += BtnPrev_Click;
             // 
@@ -118,7 +118,7 @@
             BtnNext.Name = "BtnNext";
             BtnNext.Size = new System.Drawing.Size(88, 36);
             BtnNext.TabIndex = 37;
-            BtnNext.Text = "Next Page";
+            BtnNext.Text = "Next";
             BtnNext.UseVisualStyleBackColor = true;
             BtnNext.Click += BtnNext_Click;
             // 

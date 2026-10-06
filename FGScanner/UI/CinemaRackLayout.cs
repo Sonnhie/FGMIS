@@ -8,9 +8,8 @@ namespace FGScanner.UI
 {
     internal static class CinemaRackLayout
     {
-        private const int PreferredSeatWidth = 22;
         private const int PreferredRackHeight = 140;
-        private const int MaximumRackColumns = 3;
+        private const int RacksPerRow = 2;
         private static readonly Font FullSeatFont = new Font("Segoe UI", 7F, FontStyle.Regular);
         private static readonly Font CompactSeatFont = new Font("Segoe UI", 6.5F, FontStyle.Regular);
         private static readonly Font NumberSeatFont = new Font("Segoe UI", 7F, FontStyle.Regular);
@@ -39,9 +38,6 @@ namespace FGScanner.UI
             host.BackColor = Color.FromArgb(238, 242, 247);
             rackButtons.Clear();
 
-            int maximumSeatColumns = rackConfig.Count == 0
-                ? 7
-                : rackConfig.Values.Max(config => config.cols);
             float dpiScale = Math.Max(1F, host.DeviceDpi / 96F);
 
             var cinemaGrid = new TableLayoutPanel
@@ -53,10 +49,9 @@ namespace FGScanner.UI
                 GrowStyle = TableLayoutPanelGrowStyle.FixedSize
             };
 
-            int initialWidth = Math.Max(1, host.ClientSize.Width - host.Padding.Horizontal);
             ConfigureGrid(
                 cinemaGrid,
-                CalculateColumnCount(racks.Length, initialWidth, maximumSeatColumns, dpiScale),
+                CalculateColumnCount(racks.Length),
                 racks.Length);
 
             foreach (string rackId in racks)
@@ -93,11 +88,7 @@ namespace FGScanner.UI
                         }
 
                         int height = Math.Max(1, host.ClientSize.Height - host.Padding.Vertical);
-                        int columns = CalculateColumnCount(
-                            racks.Length,
-                            width,
-                            maximumSeatColumns,
-                            dpiScale);
+                        int columns = CalculateColumnCount(racks.Length);
                         int rows = (int)Math.Ceiling((double)racks.Length / columns);
                         int minimumRackHeight = Math.Max(90, (int)Math.Round(PreferredRackHeight * dpiScale));
                         bool needsVerticalScroll = rows * minimumRackHeight > height;
@@ -105,11 +96,7 @@ namespace FGScanner.UI
                         if (needsVerticalScroll)
                         {
                             width = Math.Max(1, width - SystemInformation.VerticalScrollBarWidth - 2);
-                            columns = CalculateColumnCount(
-                                racks.Length,
-                                width,
-                                maximumSeatColumns,
-                                dpiScale);
+                            columns = CalculateColumnCount(racks.Length);
                             rows = (int)Math.Ceiling((double)racks.Length / columns);
                         }
 
@@ -240,22 +227,9 @@ namespace FGScanner.UI
             }
         }
 
-        private static int CalculateColumnCount(
-            int rackCount,
-            int width,
-            int maximumSeatColumns,
-            float dpiScale)
+        private static int CalculateColumnCount(int rackCount)
         {
-            if (rackCount <= 1)
-            {
-                return 1;
-            }
-
-            int minimumRackWidth = Math.Max(
-                (int)Math.Round(280 * dpiScale),
-                (int)Math.Round((maximumSeatColumns * PreferredSeatWidth + 24) * dpiScale));
-            int columns = Math.Max(1, width / minimumRackWidth);
-            return Math.Clamp(columns, 1, Math.Min(rackCount, MaximumRackColumns));
+            return Math.Clamp(rackCount, 1, RacksPerRow);
         }
 
         private static void ConfigureGrid(TableLayoutPanel grid, int columns, int itemCount)

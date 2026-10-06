@@ -31,8 +31,12 @@
     <GenerateManifests>true</GenerateManifests>
     <SignManifests>true</SignManifests>
     <Win32Resource />
-    <ApplicationIcon>Gemini_Generated_Image_1knwy21knwy21knw.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\Brand\fgims-logo.ico</ApplicationIcon>
+    <AssemblyTitle>FGIMS</AssemblyTitle>
+    <Product>FGIMS - Finished Goods Inventory Management System</Product>
+    <Description>Finished Goods Inventory Management System</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StartupObject></StartupObject>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>x64</PlatformTarget>
@@ -147,6 +151,8 @@
     <PackageReference Include="Zen.Barcode.Rendering.Framework" Version="3.1.10729.1" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets\Brand\fgims-logo.png" LogicalName="FGScanner.Assets.Brand.fgims-logo.png" />
+    <EmbeddedResource Include="Assets\Brand\fgims-logo.ico" LogicalName="FGScanner.Assets.Brand.fgims-logo.ico" />
     <Content Include="app.ico" />
     <Content Include="Gemini_Generated_Image_1knwy21knwy21knw.ico" />
     <Content Include="Gemini_Generated_Image_1ocx4m1ocx4m1ocx.ico" />

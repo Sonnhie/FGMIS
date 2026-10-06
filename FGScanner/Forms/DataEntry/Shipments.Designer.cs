@@ -102,7 +102,7 @@
             DPIClearButton.Name = "DPIClearButton";
             DPIClearButton.Size = new System.Drawing.Size(92, 27);
             DPIClearButton.TabIndex = 11;
-            DPIClearButton.Text = "Clear Upload";
+            DPIClearButton.Text = "Clear";
             DPIClearButton.UseVisualStyleBackColor = true;
             DPIClearButton.Click += DPIClearButton_Click;
             // 
@@ -163,9 +163,9 @@
             MarketCode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             MarketCode.FormattingEnabled = true;
             MarketCode.Items.AddRange(new object[] { "CBMP", "BIPH", "YCICGZ-SYA", "PASI", "YCICGZ-ZZY", "YCICGZ-FSY", "YIPL-COMBU", "FSY-C", "YYA", "FSY-D", "HNY", "JAI", "PEMI", "SAI-T", "SAI-B", "SAMI", "SAMIJF", "GYSA-DC", "TAP-B", "TAP-P", "TJY", "TYC", "XGY", "YBL-S", "YEV", "YEV-TV", "YHK", "YHV", "YHVQN", "YHVTB", "YIPL-B", "ZZY", "SYA", "SAMI-AI", "YKBO", "YIPL-P", "SUAI", "TYC-TL", "YC", "YNA-JDCM", "SYA-CH", "EMI", "YTMI", "YTP", "EPPI", "EPLB", "IONICS", "DAIHO PH", "PHILINAK", "SUMITRONICS", "ZAMA", "TRC", "JCM", "TSUKIDEN", "KOWA EMORI", "EXCELITAS", "NCFL", "K&K", "IVOCLAR", "NIKKO SHOKAI", "YNA-DDC", "YNA-CANTON", "YNA", "SAMPO", "TAIHAN", "DMM", "SEIWA" });
-            MarketCode.Location = new System.Drawing.Point(328, 115);
+            MarketCode.Location = new System.Drawing.Point(334, 115);
             MarketCode.Name = "MarketCode";
-            MarketCode.Size = new System.Drawing.Size(134, 27);
+            MarketCode.Size = new System.Drawing.Size(128, 27);
             MarketCode.TabIndex = 15;
             // 
             // label12
@@ -202,7 +202,7 @@
             ClearButton.Name = "ClearButton";
             ClearButton.Size = new System.Drawing.Size(61, 27);
             ClearButton.TabIndex = 11;
-            ClearButton.Text = "Clear Upload";
+            ClearButton.Text = "Clear";
             ClearButton.UseVisualStyleBackColor = true;
             ClearButton.Click += ClearButton_Click;
             // 
@@ -247,9 +247,9 @@
             // 
             WarehouseComboBox.FormattingEnabled = true;
             WarehouseComboBox.Items.AddRange(new object[] { "WH1", "WH2" });
-            WarehouseComboBox.Location = new System.Drawing.Point(105, 29);
+            WarehouseComboBox.Location = new System.Drawing.Point(112, 29);
             WarehouseComboBox.Name = "WarehouseComboBox";
-            WarehouseComboBox.Size = new System.Drawing.Size(194, 27);
+            WarehouseComboBox.Size = new System.Drawing.Size(187, 27);
             WarehouseComboBox.TabIndex = 4;
             // 
             // SelectFileButton

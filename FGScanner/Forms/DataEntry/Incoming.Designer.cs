@@ -82,7 +82,7 @@
             ClearButton.Name = "ClearButton";
             ClearButton.Size = new System.Drawing.Size(92, 27);
             ClearButton.TabIndex = 11;
-            ClearButton.Text = "Clear Upload";
+            ClearButton.Text = "Clear";
             ClearButton.UseVisualStyleBackColor = true;
             ClearButton.Click += ClearButton_Click;
             // 
@@ -193,7 +193,7 @@
             // QuantityLabel
             // 
             QuantityLabel.AutoSize = true;
-            QuantityLabel.Location = new System.Drawing.Point(330, 91);
+            QuantityLabel.Location = new System.Drawing.Point(344, 91);
             QuantityLabel.Name = "QuantityLabel";
             QuantityLabel.Size = new System.Drawing.Size(21, 19);
             QuantityLabel.TabIndex = 8;

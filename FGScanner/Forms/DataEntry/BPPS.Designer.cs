@@ -82,7 +82,7 @@
             ClearButton.Name = "ClearButton";
             ClearButton.Size = new System.Drawing.Size(92, 27);
             ClearButton.TabIndex = 11;
-            ClearButton.Text = "Clear Upload";
+            ClearButton.Text = "Clear";
             ClearButton.UseVisualStyleBackColor = true;
             ClearButton.Click += ClearButton_Click;
             // 
@@ -127,9 +127,9 @@
             // 
             WarehouseComboBox.FormattingEnabled = true;
             WarehouseComboBox.Items.AddRange(new object[] { "WH1", "WH2" });
-            WarehouseComboBox.Location = new System.Drawing.Point(148, 36);
+            WarehouseComboBox.Location = new System.Drawing.Point(154, 36);
             WarehouseComboBox.Name = "WarehouseComboBox";
-            WarehouseComboBox.Size = new System.Drawing.Size(223, 27);
+            WarehouseComboBox.Size = new System.Drawing.Size(217, 27);
             WarehouseComboBox.TabIndex = 4;
             // 
             // SelectFileButton

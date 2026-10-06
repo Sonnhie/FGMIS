@@ -21,7 +21,10 @@ namespace FGScanner
         public login()
         {
             InitializeComponent();
+            AppBrand.SetLogo(pictureBox1, Color.FromArgb(244, 247, 251));
+            pictureBox1.Padding = new Padding(20);
             EnterpriseTheme.Apply(this);
+            Text = $"{AppBrand.ShortName} - Sign in";
             AcceptButton = BtnSignIn;
             TxtUserId.PlaceholderText = "Enter your user ID";
             TxtPassword.PlaceholderText = "Enter your password";

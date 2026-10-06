@@ -189,7 +189,7 @@
             label1.Name = "label1";
             label1.Size = new System.Drawing.Size(53, 20);
             label1.TabIndex = 0;
-            label1.Text = "FGMIS";
+            label1.Text = "FGIMS";
             // 
             // panel1
             // 

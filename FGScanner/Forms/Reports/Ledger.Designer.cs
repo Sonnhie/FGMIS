@@ -268,7 +268,7 @@
             // 
             partnumberlbl.AutoSize = true;
             partnumberlbl.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-            partnumberlbl.Location = new System.Drawing.Point(105, 33);
+            partnumberlbl.Location = new System.Drawing.Point(124, 33);
             partnumberlbl.Name = "partnumberlbl";
             partnumberlbl.Size = new System.Drawing.Size(0, 15);
             partnumberlbl.TabIndex = 18;
@@ -320,7 +320,7 @@
             BtnExport.Name = "BtnExport";
             BtnExport.Size = new System.Drawing.Size(91, 31);
             BtnExport.TabIndex = 17;
-            BtnExport.Text = "Export to Excel";
+            BtnExport.Text = "Export";
             BtnExport.UseVisualStyleBackColor = true;
             BtnExport.Click += BtnExport_Click;
             // 

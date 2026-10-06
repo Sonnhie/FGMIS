@@ -75,7 +75,7 @@
             BtnExport.Name = "BtnExport";
             BtnExport.Size = new System.Drawing.Size(98, 32);
             BtnExport.TabIndex = 26;
-            BtnExport.Text = "Export to Excel";
+            BtnExport.Text = "Export";
             BtnExport.UseVisualStyleBackColor = true;
             BtnExport.Click += BtnExport_Click;
             // 
@@ -114,7 +114,7 @@
             BtnPrev.Name = "BtnPrev";
             BtnPrev.Size = new System.Drawing.Size(74, 36);
             BtnPrev.TabIndex = 30;
-            BtnPrev.Text = "Prev Page";
+            BtnPrev.Text = "Previous";
             BtnPrev.UseVisualStyleBackColor = true;
             BtnPrev.Click += BtnPrev_Click;
             // 
@@ -126,7 +126,7 @@
             BtnNext.Name = "BtnNext";
             BtnNext.Size = new System.Drawing.Size(72, 36);
             BtnNext.TabIndex = 29;
-            BtnNext.Text = "Next Page";
+            BtnNext.Text = "Next";
             BtnNext.UseVisualStyleBackColor = true;
             BtnNext.Click += BtnNext_Click;
             // 
@@ -289,7 +289,7 @@
             CheckTagsButton.Name = "CheckTagsButton";
             CheckTagsButton.Size = new System.Drawing.Size(140, 36);
             CheckTagsButton.TabIndex = 44;
-            CheckTagsButton.Text = "Month-End Check Tags";
+            CheckTagsButton.Text = "Month-End Tags";
             CheckTagsButton.UseVisualStyleBackColor = true;
             CheckTagsButton.Click += CheckTagsButton_Click;
             // 

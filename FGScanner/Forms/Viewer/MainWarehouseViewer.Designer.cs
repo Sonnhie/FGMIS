@@ -53,6 +53,7 @@
             printDocument1 = new System.Drawing.Printing.PrintDocument();
             panel1 = new System.Windows.Forms.Panel();
             panel3 = new System.Windows.Forms.Panel();
+            panel2 = new System.Windows.Forms.Panel();
             ((System.ComponentModel.ISupportInitialize)RackDataGridView).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ListGrid).BeginInit();
             panel1.SuspendLayout();
@@ -87,9 +88,8 @@
             label9.Font = new System.Drawing.Font("Bahnschrift Condensed", 12F);
             label9.Location = new System.Drawing.Point(106, 290);
             label9.Name = "label9";
-            label9.Size = new System.Drawing.Size(27, 19);
+            label9.Size = new System.Drawing.Size(0, 19);
             label9.TabIndex = 33;
-            label9.Text = "";
             label9.Visible = false;
             // 
             // label10
@@ -193,11 +193,11 @@
             // 
             flowLayoutPanel1.AutoScroll = true;
             flowLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-            flowLayoutPanel1.Location = new System.Drawing.Point(0, 45);
+            flowLayoutPanel1.Location = new System.Drawing.Point(0, 85);
             flowLayoutPanel1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             flowLayoutPanel1.Name = "flowLayoutPanel1";
             flowLayoutPanel1.Padding = new System.Windows.Forms.Padding(12);
-            flowLayoutPanel1.Size = new System.Drawing.Size(500, 612);
+            flowLayoutPanel1.Size = new System.Drawing.Size(500, 572);
             flowLayoutPanel1.TabIndex = 13;
             // 
             // label13
@@ -221,7 +221,7 @@
             label7.Location = new System.Drawing.Point(19, 44);
             label7.Name = "label7";
             label7.Padding = new System.Windows.Forms.Padding(4, 6, 4, 6);
-            label7.Size = new System.Drawing.Size(55, 28);
+            label7.Size = new System.Drawing.Size(57, 30);
             label7.TabIndex = 24;
             label7.Text = "Available";
             // 
@@ -326,10 +326,19 @@
             panel3.Size = new System.Drawing.Size(1054, 45);
             panel3.TabIndex = 12;
             // 
+            // panel2
+            // 
+            panel2.Dock = System.Windows.Forms.DockStyle.Top;
+            panel2.Location = new System.Drawing.Point(0, 45);
+            panel2.Name = "panel2";
+            panel2.Size = new System.Drawing.Size(500, 40);
+            panel2.TabIndex = 14;
+            // 
             // MainWarehouseViewer
             // 
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
             Controls.Add(flowLayoutPanel1);
+            Controls.Add(panel2);
             Controls.Add(panel1);
             Controls.Add(panel3);
             Name = "MainWarehouseViewer";
@@ -370,5 +379,6 @@
         private System.Drawing.Printing.PrintDocument printDocument1;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.Panel panel3;
+        private System.Windows.Forms.Panel panel2;
     }
 }

@@ -83,17 +83,17 @@
             // 
             newLocationComboBox.FormattingEnabled = true;
             newLocationComboBox.Items.AddRange(new object[] { "WH1", "WH2" });
-            newLocationComboBox.Location = new System.Drawing.Point(172, 142);
+            newLocationComboBox.Location = new System.Drawing.Point(179, 142);
             newLocationComboBox.Name = "newLocationComboBox";
-            newLocationComboBox.Size = new System.Drawing.Size(197, 27);
+            newLocationComboBox.Size = new System.Drawing.Size(190, 27);
             newLocationComboBox.TabIndex = 6;
             // 
             // currLocationComboBox
             // 
             currLocationComboBox.FormattingEnabled = true;
-            currLocationComboBox.Location = new System.Drawing.Point(172, 87);
+            currLocationComboBox.Location = new System.Drawing.Point(179, 87);
             currLocationComboBox.Name = "currLocationComboBox";
-            currLocationComboBox.Size = new System.Drawing.Size(197, 27);
+            currLocationComboBox.Size = new System.Drawing.Size(190, 27);
             currLocationComboBox.TabIndex = 5;
             currLocationComboBox.SelectedIndexChanged += currLocationComboBox_SelectedIndexChanged;
             // 
@@ -101,9 +101,9 @@
             // 
             WarehouseComboBox.FormattingEnabled = true;
             WarehouseComboBox.Items.AddRange(new object[] { "WH1", "WH2" });
-            WarehouseComboBox.Location = new System.Drawing.Point(172, 39);
+            WarehouseComboBox.Location = new System.Drawing.Point(179, 39);
             WarehouseComboBox.Name = "WarehouseComboBox";
-            WarehouseComboBox.Size = new System.Drawing.Size(197, 27);
+            WarehouseComboBox.Size = new System.Drawing.Size(190, 27);
             WarehouseComboBox.TabIndex = 4;
             WarehouseComboBox.SelectedIndexChanged += WarehouseComboBox_SelectedIndexChanged;
             // 
