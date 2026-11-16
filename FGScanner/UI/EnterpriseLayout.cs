@@ -406,7 +406,6 @@ namespace FGScanner.UI
 
             public void ArrangeShipmentReport() => ArrangeDocuments(false);
             public void ArrangeReturnReport() => ArrangeDocuments(true);
-
             private void ArrangeDocuments(bool returns)
             {
                 Fields("groupBox1", returns

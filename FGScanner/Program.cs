@@ -96,13 +96,12 @@ namespace FGScanner
                     $"The application Templates folder is missing: {templatePath}");
             }
 
-            string[] missingFiles = requiredFiles
+            string[] missingFiles = [.. requiredFiles
                 .Where(fileName =>
                 {
                     string filePath = Path.Combine(templatePath, fileName);
                     return !File.Exists(filePath) || new FileInfo(filePath).Length == 0;
-                })
-                .ToArray();
+                })];
 
             if (missingFiles.Length > 0)
             {
