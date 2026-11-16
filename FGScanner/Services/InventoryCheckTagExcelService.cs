@@ -1,5 +1,4 @@
 using FGScanner.DTOs;
-using FGScanner.Util;
 using OfficeOpenXml;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Table;
@@ -120,7 +119,7 @@ namespace FGScanner.Services
                 sheet.Cells[row, 16].Formula = $"IF(O{row}=\"\",\"\",O{row}-N{row})";
                 sheet.Cells[row, 17].Value = null;
             }
-
+            
             int lastRow = firstDataRow + tags.Count - 1;
             ExcelRange tableRange = sheet.Cells[headerRow, 1, lastRow, headers.Length];
             ExcelTable table = sheet.Tables.Add(tableRange, "InventoryCountTagsTable");
@@ -145,7 +144,6 @@ namespace FGScanner.Services
             sheet.Cells[firstDataRow, 17, lastRow, 17].Style.WrapText = true;
 
             SetColumnWidths(sheet);
-            WriteBoxDetails(package, tags);
             sheet.View.FreezePanes(firstDataRow, 1);
             sheet.PrinterSettings.PaperSize = ePaperSize.A4;
             sheet.PrinterSettings.Orientation = eOrientation.Landscape;
@@ -161,43 +159,6 @@ namespace FGScanner.Services
             FileInfo output = new(filePath);
             output.Directory?.Create();
             package.SaveAs(output);
-        }
-
-        private static void WriteBoxDetails(ExcelPackage package, IReadOnlyList<InventoryCheckTagData> tags)
-        {
-            var sheet = package.Workbook.Worksheets.Add("Box Quantity Details");
-            string[] headers = { "Tag Number", "Qty / Box", "Boxes", "Total Quantity", "Box Details" };
-            for (int column = 0; column < headers.Length; column++)
-                sheet.Cells[1, column + 1].Value = headers[column];
-
-            int row = 2;
-            foreach (var tag in tags)
-            {
-                var details = CheckTagQuantityUtility.GetRows(tag);
-                foreach (var detail in details)
-                {
-                    sheet.Cells[row, 1].Value = tag.TagNumber;
-                    sheet.Cells[row, 2].Value = detail.QuantityPerBox.HasValue
-                        ? (object)detail.QuantityPerBox.Value
-                        : "Verify";
-                    sheet.Cells[row, 3].Value = detail.Boxes;
-                    sheet.Cells[row, 4].Value = detail.TotalQuantity;
-                    sheet.Cells[row, 5].Value = detail.QuantityPerBox.HasValue
-                        ? "Recorded box quantities"
-                        : "Verify: box quantities unavailable; count each box.";
-                    row++;
-                }
-            }
-
-            var table = sheet.Tables.Add(sheet.Cells[1, 1, row - 1, headers.Length], "BoxQuantityDetailsTable");
-            table.TableStyle = TableStyles.Medium2;
-            sheet.Cells[2, 2, row - 1, 4].Style.Numberformat.Format = "#,##0";
-            sheet.Column(1).Width = 20;
-            sheet.Column(2).Width = 15;
-            sheet.Column(3).Width = 12;
-            sheet.Column(4).Width = 18;
-            sheet.Column(5).Width = 60;
-            sheet.View.FreezePanes(2, 1);
         }
 
         private static void WriteMetadata(
