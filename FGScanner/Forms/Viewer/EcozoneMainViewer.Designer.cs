@@ -76,11 +76,11 @@
             // 
             flowLayoutPanel1.AutoScroll = true;
             flowLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-            flowLayoutPanel1.Location = new System.Drawing.Point(0, 95);
+            flowLayoutPanel1.Location = new System.Drawing.Point(0, 89);
             flowLayoutPanel1.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             flowLayoutPanel1.Name = "flowLayoutPanel1";
             flowLayoutPanel1.Padding = new System.Windows.Forms.Padding(12);
-            flowLayoutPanel1.Size = new System.Drawing.Size(500, 562);
+            flowLayoutPanel1.Size = new System.Drawing.Size(500, 568);
             flowLayoutPanel1.TabIndex = 10;
             // 
             // label1
@@ -310,14 +310,14 @@
             panel3.Location = new System.Drawing.Point(0, 0);
             panel3.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             panel3.Name = "panel3";
-            panel3.Size = new System.Drawing.Size(500, 45);
+            panel3.Size = new System.Drawing.Size(500, 39);
             panel3.TabIndex = 9;
             // 
             // panel2
             // 
             panel2.BackColor = System.Drawing.Color.White;
             panel2.Dock = System.Windows.Forms.DockStyle.Top;
-            panel2.Location = new System.Drawing.Point(0, 45);
+            panel2.Location = new System.Drawing.Point(0, 39);
             panel2.Name = "panel2";
             panel2.Padding = new System.Windows.Forms.Padding(14, 9, 14, 8);
             panel2.Size = new System.Drawing.Size(500, 50);

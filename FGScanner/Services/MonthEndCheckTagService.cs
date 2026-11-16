@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace FGScanner.Services
@@ -67,11 +68,18 @@ BEGIN
         [unit] NVARCHAR(20) NOT NULL,
         [system_boxes] INT NOT NULL,
         [system_quantity] INT NOT NULL,
+        [quantity_rows_json] NVARCHAR(MAX) NULL,
         CONSTRAINT [UQ_inventory_count_tag_number] UNIQUE ([tag_number]),
         CONSTRAINT [UQ_inventory_count_tag_sequence] UNIQUE ([batch_id], [sequence_number]),
         CONSTRAINT [FK_inventory_count_tag_batch] FOREIGN KEY ([batch_id])
             REFERENCES [dbo].[inventory_count_batch] ([id]) ON DELETE CASCADE
     );
+END;
+
+IF COL_LENGTH(N'dbo.inventory_count_tag_snapshot', N'quantity_rows_json') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[inventory_count_tag_snapshot]
+        ADD [quantity_rows_json] NVARCHAR(MAX) NULL;
 END;";
 
             await _context.Database.ExecuteSqlRawAsync(sql);
@@ -81,12 +89,14 @@ END;";
             DateOnly cutoffDate,
             string warehouseId,
             bool perRack,
-            string rackLocation)
+            string rackLocation,
+            string rackEndLocation = null)
         {
             await EnsureSnapshotSchemaAsync();
             string warehouse = Normalize(warehouseId);
-            string rack = perRack ? Normalize(rackLocation) : string.Empty;
-            string mode = perRack ? "RACK" : "ALL";
+            var range = rackEndLocation == null ? null : RackLocationRange.Parse(rackLocation, rackEndLocation);
+            string rack = range?.ScopeKey ?? (perRack ? Normalize(rackLocation) : string.Empty);
+            string mode = range != null ? "RANGE" : perRack ? "RACK" : "ALL";
 
             var batch = await _context.InventoryCountBatches
                 .AsNoTracking()
@@ -121,21 +131,24 @@ END;";
             bool perRack,
             string rackLocation,
             bool prefillSystemCount,
-            string generatedBy)
+            string generatedBy,
+            string rackEndLocation = null)
         {
             await EnsureSnapshotSchemaAsync();
             string warehouse = Normalize(warehouseId);
-            string rack = perRack ? Normalize(rackLocation) : string.Empty;
-            string mode = perRack ? "RACK" : "ALL";
+            var range = rackEndLocation == null ? null : RackLocationRange.Parse(rackLocation, rackEndLocation);
+            string rack = range?.ScopeKey ?? (perRack ? Normalize(rackLocation) : string.Empty);
+            string mode = range != null ? "RANGE" : perRack ? "RACK" : "ALL";
 
             var tags = await GenerateAsync(
                 cutoffDate,
                 warehouse,
-                rack,
+                range?.StartRack ?? rack,
                 string.Empty,
                 prefillSystemCount,
                 generatedBy,
-                exactRackMatch: perRack);
+                exactRackMatch: perRack,
+                rackEndFilter: range?.EndRack);
 
             if (tags.Count == 0)
             {
@@ -213,7 +226,8 @@ END;";
                         MaterialName = tag.MaterialName,
                         Unit = tag.Unit,
                         SystemBoxes = tag.SystemBoxes,
-                        SystemQuantity = tag.SystemQuantity
+                        SystemQuantity = tag.SystemQuantity,
+                        QuantityRowsJson = JsonSerializer.Serialize(tag.QuantityRows)
                     });
                 }
 
@@ -282,6 +296,7 @@ END;";
                     Unit = item.Unit,
                     SystemBoxes = item.SystemBoxes,
                     SystemQuantity = item.SystemQuantity,
+                    QuantityRows = ReadQuantityRows(item.QuantityRowsJson),
                     PrefillSystemCount = batch.PrefillSystemCount,
                     GeneratedBy = batch.CreatedBy
                 })
@@ -301,13 +316,31 @@ END;";
         private static string Normalize(string value) =>
             (value ?? string.Empty).Trim().ToUpperInvariant();
 
+        private static List<InventoryCheckTagQuantityRow> ReadQuantityRows(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                return new();
+
+            try
+            {
+                return JsonSerializer.Deserialize<List<InventoryCheckTagQuantityRow>>(json) ?? new();
+            }
+            catch (JsonException)
+            {
+                // Preserve the saved totals and flag unavailable detail on legacy reprints.
+                return new();
+            }
+        }
+
         private static InventoryCheckTagBatchSummary ToSummary(InventoryCountBatch batch) => new()
         {
             BatchId = batch.Id,
             BatchCode = batch.BatchCode,
             CutoffDate = batch.CutoffDate,
             Warehouse = batch.WarehouseId,
-            Scope = batch.GenerationMode == "RACK"
+            Scope = batch.GenerationMode == "RANGE"
+                ? "Racks: " + batch.RackLocation.Replace("..", " to ")
+                : batch.GenerationMode == "RACK"
                 ? "Rack: " + batch.RackLocation
                 : "All racks",
             Revision = batch.Revision,
@@ -323,11 +356,13 @@ END;";
             string partNumberFilter,
             bool prefillSystemCount,
             string generatedBy,
-            bool exactRackMatch = false)
+            bool exactRackMatch = false,
+            string rackEndFilter = null)
         {
             string warehouse = (warehouseId ?? string.Empty).Trim().ToUpperInvariant();
             string rack = (rackFilter ?? string.Empty).Trim().ToUpperInvariant();
             string partNumber = (partNumberFilter ?? string.Empty).Trim().ToUpperInvariant();
+            var range = rackEndFilter == null ? null : RackLocationRange.Parse(rack, rackEndFilter);
 
             if (string.IsNullOrWhiteSpace(warehouse))
             {
@@ -346,7 +381,7 @@ END;";
                     transaction.Quantity > 0 &&
                     (transaction.TransactionType == "IN" || transaction.TransactionType == "OUT"));
 
-            var balances = await transactionQuery
+            var movements = await transactionQuery
                 .Select(transaction => new
                 {
                     transaction.Partnumber,
@@ -371,7 +406,9 @@ END;";
                     transaction.CustomerId,
                     transaction.Location,
                     transaction.StorageLocation,
-                    transaction.ProdDate
+                    transaction.ProdDate,
+                    transaction.Quantity,
+                    transaction.Boxes
                 })
                 .Select(group => new
                 {
@@ -381,17 +418,28 @@ END;";
                     group.Key.Location,
                     group.Key.StorageLocation,
                     group.Key.ProdDate,
-                    Quantity = group.Sum(transaction =>
-                        transaction.TransactionType == "IN"
-                            ? transaction.Quantity
-                            : -transaction.Quantity),
-                    Boxes = group.Sum(transaction =>
-                        transaction.TransactionType == "IN"
-                            ? transaction.Boxes
-                            : -transaction.Boxes)
+                    group.Key.Quantity,
+                    group.Key.Boxes,
+                    NetMovements = group.Sum(transaction => transaction.TransactionType == "IN" ? 1 : -1)
+                })
+                .ToListAsync();
+
+            var balances = movements
+                .GroupBy(movement => new
+                {
+                    movement.Partnumber, movement.ProdVer, movement.CustomerId,
+                    movement.Location, movement.StorageLocation, movement.ProdDate
+                })
+                .Select(group => new
+                {
+                    group.Key.Partnumber, group.Key.ProdVer, group.Key.CustomerId,
+                    group.Key.Location, group.Key.StorageLocation,
+                    Quantity = group.Sum(movement => movement.Quantity * movement.NetMovements),
+                    Boxes = group.Sum(movement => movement.Boxes * movement.NetMovements),
+                    Movements = group.Where(movement => movement.NetMovements != 0).ToList()
                 })
                 .Where(balance => balance.Quantity > 0)
-                .ToListAsync();
+                .ToList();
 
             var requestedPartNumbers = balances
                 .Select(balance => balance.Partnumber)
@@ -415,6 +463,26 @@ END;";
                         pps,
                         string.Empty);
 
+                    // Only individual-box movements establish box contents. Even a bulk
+                    // total divisible by the product PPS could contain mixed boxes.
+                    // Bulk movements and unmatched OUT quantities therefore require
+                    // verification rather than inventing a uniform box breakdown.
+                    bool hasUnknownMovement = balance.Movements.Any(movement =>
+                        movement.Boxes != 1);
+                    var rows = hasUnknownMovement
+                        ? CheckTagQuantityUtility.MissingDetails(balance.Quantity, boxes)
+                        : CheckTagQuantityUtility.GroupRows(balance.Movements.Select(movement =>
+                            new InventoryCheckTagQuantityRow
+                            {
+                                QuantityPerBox = movement.Quantity,
+                                Boxes = movement.Boxes * movement.NetMovements,
+                                TotalQuantity = movement.Quantity * movement.NetMovements
+                            }));
+                    if (rows.Any(row => row.Boxes < 0))
+                        rows = CheckTagQuantityUtility.MissingDetails(balance.Quantity, boxes);
+                    else
+                        rows = rows.Where(row => row.TotalQuantity > 0).ToList();
+
                     return new
                     {
                         balance.Partnumber,
@@ -427,7 +495,8 @@ END;";
                             ? InventoryPpsUtility.Bpps
                             : ppsType,
                         balance.Quantity,
-                        Boxes = boxes
+                        Boxes = boxes,
+                        QuantityRows = rows
                     };
                 })
                 .GroupBy(balance => new
@@ -452,6 +521,7 @@ END;";
                     MaterialName = group.Key.ProductName,
                     SystemBoxes = Math.Max(group.Sum(item => item.Boxes), 0),
                     SystemQuantity = group.Sum(item => item.Quantity),
+                    QuantityRows = CheckTagQuantityUtility.GroupRows(group.SelectMany(item => item.QuantityRows)),
                     PrefillSystemCount = prefillSystemCount,
                     GeneratedBy = generatedBy ?? string.Empty
                 })
@@ -472,7 +542,7 @@ END;";
             }
 
             return groupedTags
-                .Where(tag => string.IsNullOrWhiteSpace(rack) ||
+                .Where(tag => range != null ? range.Contains(tag.RackLocation) : string.IsNullOrWhiteSpace(rack) ||
                               (exactRackMatch
                                   ? tag.RackLocation.Equals(rack, StringComparison.OrdinalIgnoreCase)
                                   : tag.RackLocation.Contains(rack, StringComparison.OrdinalIgnoreCase)))

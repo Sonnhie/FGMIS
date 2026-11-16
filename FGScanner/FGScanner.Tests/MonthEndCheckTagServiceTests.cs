@@ -1,5 +1,6 @@
 using FGScanner.Models;
 using FGScanner.Services;
+using FGScanner.Util;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
@@ -111,6 +112,10 @@ public class MonthEndCheckTagServiceTests
         Assert.Equal(1, firstBatch.Revision);
         Assert.Equal(2, secondBatch.Revision);
         Assert.Equal(200, savedFirstTag.SystemQuantity);
+        var savedRow = Assert.Single(savedFirstTag.QuantityRows);
+        Assert.Null(savedRow.QuantityPerBox);
+        Assert.Equal(2, savedRow.Boxes);
+        Assert.Equal(200, savedRow.TotalQuantity);
         Assert.Equal(firstTag.TagNumber, savedFirstTag.TagNumber);
         Assert.Equal(firstBatch.BatchCode, savedFirstTag.BatchCode);
         Assert.Equal(100, secondTag.SystemQuantity);
@@ -145,6 +150,247 @@ public class MonthEndCheckTagServiceTests
         Assert.Equal(second.BatchId, latest.BatchId);
         Assert.Equal(2, latest.Revision);
         Assert.Equal("Rack: RACK-A", latest.Scope);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_MixedScannedBoxesPreserveWholeQuantitiesAndScreenshotTotal()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 630));
+        for (int index = 0; index < 19; index++)
+        {
+            var incoming = CreateHistory("IN", index == 18 ? 1260 : 630, 12,
+                new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151");
+            incoming.Remarks = "FG";
+            context.TransactionHistories.Add(incoming);
+        }
+        await context.SaveChangesAsync();
+
+        var tags = await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester");
+
+        var tag = Assert.Single(tags);
+        Assert.Equal(12600, tag.SystemQuantity);
+        Assert.Equal(19, tag.SystemBoxes);
+        Assert.Collection(tag.QuantityRows,
+            row => { Assert.Equal(1260, row.QuantityPerBox); Assert.Equal(1, row.Boxes); },
+            row => { Assert.Equal(630, row.QuantityPerBox); Assert.Equal(18, row.Boxes); });
+        Assert.Equal(tag.SystemQuantity, tag.QuantityRows.Sum(row => row.TotalQuantity));
+        Assert.All(tag.QuantityRows, row => Assert.Equal(row.TotalQuantity, row.QuantityPerBox * row.Boxes));
+        Assert.False(context.ChangeTracker.HasChanges());
+    }
+
+    [Fact]
+    public async Task GenerateAsync_WholeAverageDoesNotHideMixedBoxContents()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 80, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("IN", 120, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        Assert.Equal(new int?[] { 120, 80 }, tag.QuantityRows.Select(row => row.QuantityPerBox));
+        Assert.Equal(200, tag.QuantityRows.Sum(row => row.TotalQuantity));
+    }
+
+    [Theory]
+    [InlineData(12600, 19)]
+    [InlineData(200, 2)]
+    [InlineData(1260, 2)]
+    [InlineData(75, 0)]
+    public async Task GenerateAsync_UnknownBulkContentsFlaggedWithoutChangingStock(int quantity, int boxes)
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 630));
+        context.TransactionHistories.Add(CreateHistory("IN", quantity, boxes,
+            new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        var row = Assert.Single(CheckTagQuantityUtility.GetRows(tag));
+        Assert.Null(row.QuantityPerBox);
+        Assert.Equal(boxes, row.Boxes);
+        Assert.Equal(quantity, row.TotalQuantity);
+        Assert.Equal(quantity, tag.SystemQuantity);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_MatchingShipmentRemovesRecordedBoxQuantity()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 80, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("IN", 90, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("OUT", 80, 1, new DateTime(2026, 9, 5), "WH1", "RACK-A", "9151"),
+            CreateHistory("OUT", 90, 1, new DateTime(2026, 10, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        var row = Assert.Single(tag.QuantityRows);
+        Assert.Equal(90, row.QuantityPerBox);
+        Assert.Equal(1, row.Boxes);
+        Assert.Equal(90, row.TotalQuantity);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_UnmatchedShipmentDoesNotInventRemainingContents()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 200, 2, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("OUT", 60, 1, new DateTime(2026, 9, 5), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        var row = Assert.Single(tag.QuantityRows);
+        Assert.Null(row.QuantityPerBox);
+        Assert.Equal(1, row.Boxes);
+        Assert.Equal(140, row.TotalQuantity);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_KeepsKnownLotsWhenAnotherLotHasMissingDetails()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        var known = CreateHistory("IN", 80, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151");
+        var unknown = CreateHistory("IN", 150, 2, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151");
+        unknown.ProdDate = new DateOnly(2026, 9, 2);
+        context.TransactionHistories.AddRange(known, unknown);
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        Assert.Collection(tag.QuantityRows,
+            row => { Assert.Equal(80, row.QuantityPerBox); Assert.Equal(1, row.Boxes); },
+            row => { Assert.Null(row.QuantityPerBox); Assert.Equal(2, row.Boxes); Assert.Equal(150, row.TotalQuantity); });
+        Assert.Equal(230, tag.QuantityRows.Sum(row => row.TotalQuantity));
+        Assert.Equal(3, tag.QuantityRows.Sum(row => row.Boxes));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-json")]
+    public async Task LoadBatchAsync_LegacyOrDamagedDetailsKeepSavedTotalsAndRequireVerification(string? json)
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.Add(CreateHistory("IN", 200, 2,
+            new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+        var service = new MonthEndCheckTagService(context);
+        var batch = await service.CreateSnapshotAsync(
+            new DateOnly(2026, 9, 30), "WH1", false, "", true, "tester");
+        var snapshot = Assert.Single(context.InventoryCountTagSnapshots);
+        snapshot.QuantityRowsJson = json!;
+        await context.SaveChangesAsync();
+
+        var loaded = await service.LoadBatchAsync(batch.BatchId);
+        var row = Assert.Single(CheckTagQuantityUtility.GetRows(Assert.Single(loaded.Tags)));
+        Assert.Null(row.QuantityPerBox);
+        Assert.Equal(200, row.TotalQuantity);
+        Assert.Equal(2, row.Boxes);
+    }
+
+    [Fact]
+    public async Task Snapshot_ReprintRetainsMixedBoxContentsAfterBackdatedShipment()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 80, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("IN", 120, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+        var service = new MonthEndCheckTagService(context);
+        var original = await service.CreateSnapshotAsync(
+            new DateOnly(2026, 9, 30), "WH1", false, "", true, "tester");
+
+        context.TransactionHistories.Add(CreateHistory("OUT", 80, 1,
+            new DateTime(2026, 9, 5), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+        var revised = await service.CreateSnapshotAsync(
+            new DateOnly(2026, 9, 30), "WH1", false, "", true, "tester");
+        var reprint = await service.LoadBatchAsync(original.BatchId);
+
+        var savedTag = Assert.Single(reprint.Tags);
+        Assert.Equal(200, savedTag.SystemQuantity);
+        Assert.Equal(new int?[] { 120, 80 }, savedTag.QuantityRows.Select(row => row.QuantityPerBox));
+        Assert.Equal(120, Assert.Single(Assert.Single(revised.Tags).QuantityRows).QuantityPerBox);
+        Assert.Equal(200, savedTag.QuantityRows.Sum(row => row.TotalQuantity));
+    }
+
+    [Fact]
+    public async Task GenerateAsync_RackRangePreservesStockAndIncludesBothEndpoints()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        foreach (string rack in new[] { "R1-00", "R1-01", "R1-05", "R1-10", "R1-11", "R1-010", "R2-05" })
+            context.TransactionHistories.Add(CreateHistory("IN", 100, 1,
+                new DateTime(2026, 9, 1), "WH1", rack, "9151"));
+        await context.SaveChangesAsync();
+        var service = new MonthEndCheckTagService(context);
+        var all = await service.GenerateAsync(new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester");
+
+        var selected = await service.GenerateAsync(new DateOnly(2026, 9, 30),
+            "WH1", "R1-01", "", true, "tester", rackEndFilter: "R1-10");
+
+        Assert.Equal(new[] { "R1-01", "R1-05", "R1-10" }, selected.Select(tag => tag.RackLocation));
+        Assert.Equal(300, selected.Sum(tag => tag.SystemQuantity));
+        Assert.All(selected, tag =>
+        {
+            var original = all.Single(item => item.RackLocation == tag.RackLocation);
+            Assert.Equal(original.TagNumber, tag.TagNumber);
+            Assert.Equal(original.SystemQuantity, tag.SystemQuantity);
+            Assert.Equal(original.SystemBoxes, tag.SystemBoxes);
+        });
+        Assert.False(context.ChangeTracker.HasChanges());
+    }
+
+    [Fact]
+    public async Task Snapshot_RackRangesHaveIndependentScopesAndReprintSavedBalances()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        foreach (string rack in new[] { "R1-01", "R1-05", "R1-10", "R2-01" })
+            context.TransactionHistories.Add(CreateHistory("IN", 100, 1,
+                new DateTime(2026, 9, 1), "WH1", rack, "9151"));
+        await context.SaveChangesAsync();
+        var service = new MonthEndCheckTagService(context);
+        var cutoff = new DateOnly(2026, 9, 30);
+        await service.CreateSnapshotAsync(cutoff, "WH1", false, "", true, "tester");
+        await service.CreateSnapshotAsync(cutoff, "WH1", true, "R1-01", true, "tester");
+        var batch = await service.CreateSnapshotAsync(cutoff, "WH1", true,
+            "R1-01", true, "tester", rackEndLocation: "R1-10");
+
+        var latest = await service.FindLatestBatchAsync(cutoff, "WH1", true,
+            " r1-01 ", rackEndLocation: "r1-10");
+        Assert.NotNull(latest);
+        Assert.Equal(batch.BatchId, latest.BatchId);
+        Assert.Equal(1, latest.Revision);
+        Assert.Equal("Racks: R1-01 to R1-10", latest.Scope);
+        Assert.Null(await service.FindLatestBatchAsync(cutoff, "WH1", true,
+            "R1-01", rackEndLocation: "R1-05"));
+
+        context.TransactionHistories.Add(CreateHistory("OUT", 100, 1,
+            new DateTime(2026, 9, 2), "WH1", "R1-05", "9151"));
+        await context.SaveChangesAsync();
+        var reprint = await service.LoadBatchAsync(batch.BatchId);
+        Assert.Equal(new[] { "R1-01", "R1-05", "R1-10" }, reprint.Tags.Select(tag => tag.RackLocation));
+        Assert.Equal(300, reprint.Tags.Sum(tag => tag.SystemQuantity));
+        Assert.Equal(batch.Tags.Select(tag => tag.TagNumber), reprint.Tags.Select(tag => tag.TagNumber));
     }
 
     private static InventoryDbContext CreateContext()

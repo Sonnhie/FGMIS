@@ -52,7 +52,7 @@ namespace FGScanner.Forms.Viewer
         private bool _realtimeSubscribed;
         private Label _searchStatusLabel;
         private readonly HashSet<string> _searchMatches = new(StringComparer.OrdinalIgnoreCase);
-        private string _selectedLocation;
+        private readonly RackPrintSession _rackPrintSession = new();
 
         public EcozoneMainViewer(string userid)
         {
@@ -65,12 +65,10 @@ namespace FGScanner.Forms.Viewer
             _searchStatusLabel = ViewerPresentation.ConfigureCollapsibleDetails(
                 this, panel3, panel1, label13, label1, TxtPartnumber, () =>
                 {
-                    _selectedLocation = null;
+                    _rackPrintSession.SelectLocation(null);
                     ApplyRackEmphasis();
                 });
             ViewerPresentation.ConfigureRackLegend(
-                this,
-                panel3,
                 panel2,
                 label6,
                 label7,
@@ -364,7 +362,7 @@ namespace FGScanner.Forms.Viewer
         {
             Button clickedButton = sender as Button;
             string location = clickedButton.Tag as string ?? clickedButton.Text;
-            _selectedLocation = location;
+            _rackPrintSession.SelectLocation(location);
             LblRack.Text = location;
             ApplyRackEmphasis();
             ViewerPresentation.ShowDetails(this, panel1);
@@ -400,7 +398,7 @@ namespace FGScanner.Forms.Viewer
             foreach (var item in rackButtons)
             {
                 Button button = item.Value;
-                bool isSelected = string.Equals(item.Key, _selectedLocation, StringComparison.OrdinalIgnoreCase);
+                bool isSelected = string.Equals(item.Key, _rackPrintSession.SelectedLocation, StringComparison.OrdinalIgnoreCase);
                 bool isMatch = _searchMatches.Contains(item.Key);
 
                 button.FlatAppearance.BorderSize = isSelected ? 4 : isMatch ? 3 : 1;
@@ -567,65 +565,119 @@ namespace FGScanner.Forms.Viewer
 
         private async void button2_Click(object sender, EventArgs e)
         {
-            string location = LblRack.Text;
-
-            if (string.IsNullOrEmpty(location))
+            if (_rackPrintSession.IsPrinting)
             {
-                MessageBox.Show("Invalid rack location.");
                 return;
             }
 
-            timer1.Stop();
-            await _dbLock.WaitAsync();
+            string location = _rackPrintSession.SelectedLocation;
+            if (string.IsNullOrWhiteSpace(location) || !rackButtons.ContainsKey(location))
+            {
+                MessageBox.Show("Select a rack before previewing inventory cards.");
+                return;
+            }
 
+            if (!_rackPrintSession.TryBegin())
+            {
+                return;
+            }
+
+            bool resumeTimer = timer1.Enabled;
+            button2.Enabled = false;
+            timer1.Stop();
             try
             {
-                var data = await _queries.GetInventoryCardDataByLocation(location, whId, _userid);
-                cardsToPrint.Clear();
-                cardsToPrint.AddRange(data);
+                List<InventoryCardData> data;
+                await _dbLock.WaitAsync();
+                try
+                {
+                    if (IsDisposed || Disposing)
+                    {
+                        return;
+                    }
+
+                    data = await _queries.GetInventoryCardDataByLocation(location, whId, _userid);
+                }
+                finally
+                {
+                    _dbLock.Release();
+                }
+
+                if (IsDisposed || Disposing)
+                {
+                    return;
+                }
+
+                if (!_rackPrintSession.IsSelectionCurrent)
+                {
+                    MessageBox.Show("The selected rack changed while loading. Preview the selected rack again.",
+                        "Rack changed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                if (data.Count == 0)
+                {
+                    MessageBox.Show("No inventory found in this location.", "Empty Rack", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                // This list belongs to this preview until it closes; another print cannot replace it.
+                cardsToPrint = data;
+                foreach (var card in cardsToPrint)
+                {
+                    string qrPayload = $"{card.ControlNumber}/{card.PartNo}/O{card.GrandTotalQuantity}QB{card.GrandTotalBoxes}PPS{card.PPS}ERP{card.ErpLocation}";
+                    card.QrCode = GenerateQRCode(qrPayload);
+                }
+
+                foreach (PaperSize ps in printDocument1.PrinterSettings.PaperSizes)
+                {
+                    if (ps.Kind == PaperKind.A4)
+                    {
+                        printDocument1.DefaultPageSettings.PaperSize = ps;
+                        break;
+                    }
+                }
+                printDocument1.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
+
+                printDocument1.PrintPage -= new PrintPageEventHandler(printDocument1_PrintPage);
+                printDocument1.PrintPage += new PrintPageEventHandler(printDocument1_PrintPage);
+
+                printDocument1.BeginPrint -= new PrintEventHandler(printDocument1_BeginPrint);
+                printDocument1.BeginPrint += new PrintEventHandler(printDocument1_BeginPrint);
+
+                using PrintPreviewDialog printPreviewDialog = new();
+                printPreviewDialog.Document = printDocument1;
+                printPreviewDialog.Width = 800;
+                printPreviewDialog.Height = 800;
+                printPreviewDialog.PrintPreviewControl.Columns = cardsToPrint.Count >= 2 ? 2 : 1;
+                printPreviewDialog.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed && !Disposing)
+                {
+                    MessageBox.Show($"Unable to prepare inventory cards.\n\n{ex.Message}",
+                        "Inventory cards", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
             finally
             {
-                _dbLock.Release();
-            }
-
-
-            if (cardsToPrint == null || cardsToPrint.Count == 0)
-            {
-                MessageBox.Show("No inventory found in this location.", "Empty Rack", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            foreach (var card in cardsToPrint)
-            {
-                //int id = card.id;
-                //card.ControlNo = id;
-                string qrPayload = $"{card.ControlNumber}/{card.PartNo}/O{card.GrandTotalQuantity}QB{card.GrandTotalBoxes}PPS{card.PPS}ERP{card.ErpLocation}";
-                card.QrCode = GenerateQRCode(qrPayload);
-            }
-
-            foreach (PaperSize ps in printDocument1.PrinterSettings.PaperSizes)
-            {
-                if (ps.Kind == PaperKind.A4)
+                foreach (var card in cardsToPrint)
                 {
-                    printDocument1.DefaultPageSettings.PaperSize = ps;
-                    break;
+                    card.QrCode?.Dispose();
+                    card.QrCode = null;
+                }
+                cardsToPrint.Clear();
+                _rackPrintSession.End();
+                if (!IsDisposed && !Disposing)
+                {
+                    button2.Enabled = true;
+                    if (resumeTimer)
+                    {
+                        timer1.Start();
+                    }
                 }
             }
-            printDocument1.DefaultPageSettings.Margins = new Margins(10, 10, 10, 10);
-
-            printDocument1.PrintPage -= new PrintPageEventHandler(printDocument1_PrintPage);
-            printDocument1.PrintPage += new PrintPageEventHandler(printDocument1_PrintPage);
-
-            printDocument1.BeginPrint -= new PrintEventHandler(printDocument1_BeginPrint);
-            printDocument1.BeginPrint += new PrintEventHandler(printDocument1_BeginPrint);
-
-            PrintPreviewDialog printPreviewDialog = new();
-            printPreviewDialog.Document = printDocument1;
-            printPreviewDialog.Width = 800;
-            printPreviewDialog.Height = 800;
-            printPreviewDialog.PrintPreviewControl.Columns = cardsToPrint.Count >= 2 ? 2 : 1;
-            printPreviewDialog.ShowDialog();
         }
 
         private void printDocument1_PrintPage(object sender, PrintPageEventArgs e)

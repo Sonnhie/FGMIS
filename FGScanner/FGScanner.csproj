@@ -56,6 +56,7 @@
     <Page Remove="FGScanner.Tests\**" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WinForms" Version="2.0.5" />
     <Reference Include="System.Configuration" />
     <Reference Include="System.Messaging" />

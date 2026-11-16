@@ -158,8 +158,6 @@ namespace FGScanner.UI
         }
 
         public static void ConfigureRackLegend(
-            UserControl owner,
-            Panel header,
             Panel legend,
             params Control[] legacyLegendControls)
         {
@@ -168,19 +166,16 @@ namespace FGScanner.UI
                 legacyControl.Visible = false;
             }
 
-            if (owner.Controls.ContainsKey("RackLegendBar"))
+            if (legend.Controls.ContainsKey("RackLegendItems"))
             {
                 return;
             }
 
-            var legendBar = new Panel
-            {
-                Name = "RackLegendBar",
-                Dock = DockStyle.Top,
-                Height = 50,
-                BackColor = Color.White,
-                Padding = new Padding(14, 9, 14, 8)
-            };
+            legend.Name = "RackLegendBar";
+            legend.Dock = DockStyle.Top;
+            legend.Height = 50;
+            legend.BackColor = Color.White;
+            legend.Padding = new Padding(14, 9, 14, 8);
 
             legend.Paint += (_, eventArgs) =>
             {
@@ -188,9 +183,9 @@ namespace FGScanner.UI
                 eventArgs.Graphics.DrawLine(
                     border,
                     0,
-                    legendBar.ClientSize.Height - 1,
-                    legendBar.ClientSize.Width,
-                    legendBar.ClientSize.Height - 1);
+                    legend.ClientSize.Height - 1,
+                    legend.ClientSize.Width,
+                    legend.ClientSize.Height - 1);
             };
 
             var content = new FlowLayoutPanel
@@ -225,12 +220,7 @@ namespace FGScanner.UI
             content.Controls.Add(CreateLegendItem("Search match", Color.White, Color.FromArgb(0, 120, 215), 3));
 
             legend.Controls.Add(content);
-            owner.Controls.Add(legendBar);
-
-            // Keep the primary header at the top and the persistent legend directly below it.
-            //legendBar.BringToFront();
-            //header.BringToFront();
-            EnableDoubleBuffering(legendBar);
+            EnableDoubleBuffering(legend);
             EnableDoubleBuffering(content);
         }
 

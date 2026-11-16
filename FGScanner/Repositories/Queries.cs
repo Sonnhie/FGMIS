@@ -20,9 +20,16 @@ namespace FGScanner.Repositories
     public class Queries
     {
         private readonly InventoryDbContext _context;
+        private readonly Func<string> _inventoryCardNumberFactory;
         public Queries(InventoryDbContext context)
+            : this(context, null)
+        {
+        }
+
+        public Queries(InventoryDbContext context, Func<string> inventoryCardNumberFactory)
         {
             _context = context;
+            _inventoryCardNumberFactory = inventoryCardNumberFactory ?? GenerateTransactionNumber;
         }
 
         public async Task<int> UpdateMovementClassification()
@@ -1087,21 +1094,30 @@ namespace FGScanner.Repositories
 
         public async Task<List<InventoryCardData>> GetInventoryCardDataByLocation(string location, string warehouseid, string userid)
         {
-            string CtrlNumber = GenerateTransactionNumber();
-            var rawData = await _context.TransactionHistories
+            if (string.IsNullOrWhiteSpace(location) || string.IsNullOrWhiteSpace(warehouseid))
+            {
+                return new List<InventoryCardData>();
+            }
+
+            string normalizedLocation = location.Trim().ToUpper();
+            // Match the current stock source and rack normalization used by GetItemByLocation.
+            // Historical movement categories must not recreate stock that has already left this rack.
+            var inventory = await _context.ActualInventories
                 .AsNoTracking()
-                .Where(transaction =>
-                    transaction.Location == location &&
-                    transaction.WhId == warehouseid &&
-                    transaction.Quantity > 0 &&
-                    (transaction.TransactionType == "IN" || transaction.TransactionType == "OUT"))
-                .OrderBy(transaction => transaction.Partnumber)
-                .ThenBy(transaction => transaction.ProdDate)
-                .ThenBy(transaction => transaction.EntryDate)
+                .Where(item =>
+                    item.Location != null &&
+                    item.Location.Trim().ToUpper() == normalizedLocation &&
+                    item.WhId == warehouseid &&
+                    item.Quantity > 0)
                 .ToListAsync();
 
-            var partnumbers = rawData
-                .Select(transaction => transaction.Partnumber)
+            if (inventory.Count == 0)
+            {
+                return new List<InventoryCardData>();
+            }
+
+            var partnumbers = inventory
+                .Select(item => item.Partnumber)
                 .Distinct()
                 .ToList();
             var productInfo = await _context.Products
@@ -1109,67 +1125,70 @@ namespace FGScanner.Repositories
                 .Where(product => partnumbers.Contains(product.Partnumber))
                 .ToDictionaryAsync(product => product.Partnumber);
 
-            var categorizedMovements = rawData.Select(transaction =>
+            var currentStock = inventory.Select(item =>
             {
-                productInfo.TryGetValue(transaction.Partnumber, out var product);
+                productInfo.TryGetValue(item.Partnumber, out var product);
                 int pps = product?.Pps ?? 0;
-                string movementCategory = GetLedgerCategory(
-                    transaction.TransactionType,
-                    transaction.ControlNumber,
-                    transaction.Remarks);
-                int boxes = InventoryPpsUtility.GetLedgerBoxQuantity(movementCategory, transaction.Box);
                 string ppsType = InventoryPpsUtility.GetPpsType(
-                    transaction.Quantity,
-                    boxes,
+                    item.Quantity,
+                    item.TotalBox,
                     pps,
-                    transaction.Remarks);
-                int direction = transaction.TransactionType == "IN" ? 1 : -1;
+                    item.Remarks);
 
                 return new
                 {
-                    transaction.Partnumber,
-                    transaction.ProdDate,
-                    transaction.ProdVer,
-                    transaction.StorageLocation,
+                    item.Partnumber,
+                    item.ProdDate,
+                    item.ProdVer,
+                    item.Customer,
+                    StorageLocation = item.StorageLocation ?? string.Empty,
                     Pps = pps,
                     ProductId = product?.Id ?? 0,
                     Category = string.IsNullOrWhiteSpace(ppsType) ? "BPPS" : ppsType,
-                    Boxes = direction * boxes,
-                    Quantity = direction * transaction.Quantity
+                    Boxes = item.TotalBox,
+                    item.Quantity
                 };
-            }).ToList();
+            });
 
-            var categorizedInventory = categorizedMovements
-                .GroupBy(movement => new
+            var categorizedInventory = currentStock
+                .GroupBy(item => new
                 {
-                    movement.Partnumber,
-                    movement.ProdDate,
-                    movement.ProdVer,
-                    movement.StorageLocation,
-                    movement.Pps,
-                    movement.ProductId,
-                    movement.Category
+                    item.Partnumber,
+                    item.ProdDate,
+                    item.ProdVer,
+                    item.Customer,
+                    item.StorageLocation,
+                    item.Pps,
+                    item.ProductId,
+                    item.Category
                 })
                 .Select(group => new
                 {
                     group.Key.Partnumber,
                     group.Key.ProdDate,
                     group.Key.ProdVer,
+                    group.Key.Customer,
                     group.Key.StorageLocation,
                     group.Key.Pps,
                     group.Key.ProductId,
                     group.Key.Category,
-                    TotalBox = group.Sum(movement => movement.Boxes),
-                    Quantity = group.Sum(movement => movement.Quantity)
+                    TotalBox = Math.Max(group.Sum(item => item.Boxes), 0),
+                    Quantity = group.Sum(item => item.Quantity)
                 })
-                .Where(item => item.Quantity > 0)
                 .ToList();
 
+            string CtrlNumber = _inventoryCardNumberFactory();
             var allCards = categorizedInventory
-                           .GroupBy(item => new { item.Partnumber, item.Category })
+                           .GroupBy(item => new { item.Partnumber, item.Category, item.StorageLocation })
+                           .OrderBy(group => group.Key.Partnumber)
+                           .ThenBy(group => group.Key.Category)
+                           .ThenBy(group => group.Key.StorageLocation)
                            .Select(group =>
                            {
-                               var cardRows = group.Select(row => new InventoryRow
+                               var cardRows = group.OrderBy(row => row.ProdDate)
+                                   .ThenBy(row => row.ProdVer)
+                                   .ThenBy(row => row.Customer)
+                                   .Select(row => new InventoryRow
                                {
                                    LotNo = row.ProdDate.ToString("MM-dd-yy"),
                                    Boxes = Math.Max(row.TotalBox, 0),
@@ -1178,9 +1197,7 @@ namespace FGScanner.Repositories
                                        : row.TotalBox > 0
                                            ? row.Quantity / row.TotalBox
                                            : row.Quantity,
-                                   CalculatedTotalQuantity = row.Category == "Exact PPS"
-                                       ? Math.Max(row.TotalBox, 0) * row.Pps
-                                       : row.Quantity
+                                   CalculatedTotalQuantity = row.Quantity
                                }).ToList();
 
                                int totalBox = cardRows.Sum(x => x.Boxes);
@@ -1195,9 +1212,9 @@ namespace FGScanner.Repositories
                                    id = id,
                                    PartNo = group.Key.Partnumber,
                                    Category = group.Key.Category,
-                                   ErpLocation = group.First().StorageLocation ?? string.Empty,
+                                   ErpLocation = group.Key.StorageLocation,
                                    MonthYear = DateTime.Now.ToString("yyyy MMMM").ToUpper(),
-                                   location = location,
+                                   location = normalizedLocation,
                                    Rows = cardRows,
                                    GrandTotalBoxes = totalBox,
                                    GrandTotalQuantity = totalQuantity,

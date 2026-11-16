@@ -1,8 +1,10 @@
 using FGScanner.DTOs;
+using FGScanner.Util;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Linq;
 
 namespace FGScanner.Services
 {
@@ -12,10 +14,16 @@ namespace FGScanner.Services
         private const int RowsPerPage = 3;
         private const int TagsPerPage = ColumnsPerPage * RowsPerPage;
         private const int CellGap = 8;
+        private const int QuantityRowsPerTag = 4;
 
         private int _tagIndex;
+        private int _tagPartIndex;
 
-        public void Reset() => _tagIndex = 0;
+        public void Reset()
+        {
+            _tagIndex = 0;
+            _tagPartIndex = 0;
+        }
 
         public void PrintPage(IReadOnlyList<InventoryCheckTagData> tags, PrintPageEventArgs e)
         {
@@ -38,14 +46,27 @@ namespace FGScanner.Services
                     cellWidth,
                     cellHeight);
 
-                DrawTag(e.Graphics, bounds, tags[_tagIndex]);
-                _tagIndex++;
+                var tag = tags[_tagIndex];
+                var rows = tag.PrefillSystemCount
+                    ? CheckTagQuantityUtility.GetRows(tag)
+                    : new List<InventoryCheckTagQuantityRow>();
+                int parts = Math.Max(1, (rows.Count + QuantityRowsPerTag - 1) / QuantityRowsPerTag);
+                DrawTag(e.Graphics, bounds, tag,
+                    rows.Skip(_tagPartIndex * QuantityRowsPerTag).Take(QuantityRowsPerTag).ToList(),
+                    _tagPartIndex, parts);
+                _tagPartIndex++;
+                if (_tagPartIndex == parts)
+                {
+                    _tagPartIndex = 0;
+                    _tagIndex++;
+                }
             }
 
             e.HasMorePages = _tagIndex < tags.Count;
         }
 
-        private static void DrawTag(Graphics graphics, Rectangle bounds, InventoryCheckTagData tag)
+        private static void DrawTag(Graphics graphics, Rectangle bounds, InventoryCheckTagData tag,
+            IReadOnlyList<InventoryCheckTagQuantityRow> quantityRows, int partIndex, int parts)
         {
             graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
@@ -107,7 +128,7 @@ namespace FGScanner.Services
             DrawTwoColumnRow(graphics, borderPen, linePen, labelFont, valueFont, blackBrush, left, center,
                 x, y, width, detailRowHeight,
                 "Location Code:", tag.RackLocation,
-                "Description:", tag.LocationDescription);
+                "Description:", "Ecozone");
             y += detailRowHeight;
 
             DrawSingleRow(graphics, borderPen, linePen, labelFont, valueFont, blackBrush, left, center,
@@ -139,15 +160,15 @@ namespace FGScanner.Services
             y += classHeight + 3;
 
             const int tableHeaderHeight = 20;
-            const int tableRowHeight = 20;
-            const int tableRows = 4;
+            const int tableRowHeight = 15;
+            const int tableRows = QuantityRowsPerTag;
             const int totalHeight = 22;
             float firstColumn = width * 0.34F;
             float secondColumn = width * 0.67F;
             int tableHeight = tableHeaderHeight + tableRows * tableRowHeight + totalHeight;
 
             graphics.DrawRectangle(borderPen, x, y, width, tableHeight);
-            graphics.DrawString("Qty", tableFont, blackBrush,
+            graphics.DrawString("Qty / Box", tableFont, blackBrush,
                 new RectangleF(x, y, firstColumn, tableHeaderHeight), center);
             graphics.DrawString("Qty of Boxes", tableFont, blackBrush,
                 new RectangleF(x + firstColumn, y, secondColumn - firstColumn, tableHeaderHeight), center);
@@ -163,32 +184,38 @@ namespace FGScanner.Services
                 int rowY = y + tableHeaderHeight + row * tableRowHeight;
                 graphics.DrawLine(linePen, x, rowY + tableRowHeight, x + width, rowY + tableRowHeight);
 
-                if (row == 0 && tag.PrefillSystemCount)
+                if (row < quantityRows.Count && tag.PrefillSystemCount)
                 {
-                    int boxes = Math.Max(tag.SystemBoxes, 1);
-                    decimal perBox = Math.Round((decimal)tag.SystemQuantity / boxes, 2);
-                    string quantityText = perBox == decimal.Truncate(perBox)
-                        ? decimal.Truncate(perBox).ToString("N0")
-                        : perBox.ToString("N2");
+                    var quantityRow = quantityRows[row];
+                    string quantityText = quantityRow.QuantityPerBox?.ToString("N0") ?? "Verify";
 
                     graphics.DrawString(quantityText, valueFont, blackBrush,
                         new RectangleF(x, rowY, firstColumn, tableRowHeight), center);
-                    graphics.DrawString(boxes.ToString("N0"), valueFont, blackBrush,
+                    graphics.DrawString(quantityRow.Boxes.ToString("N0"), valueFont, blackBrush,
                         new RectangleF(x + firstColumn, rowY, secondColumn - firstColumn, tableRowHeight), center);
-                    graphics.DrawString(tag.SystemQuantity.ToString("N0"), valueFont, blackBrush,
+                    graphics.DrawString(quantityRow.TotalQuantity.ToString("N0"), valueFont, blackBrush,
                         new RectangleF(x + secondColumn, rowY, width - secondColumn, tableRowHeight), center);
                 }
             }
 
             int totalY = y + tableHeaderHeight + tableRows * tableRowHeight;
-            graphics.DrawString("Total", tableFont, blackBrush,
+            graphics.DrawString(parts > 1 ? $"Subtotal {partIndex + 1}/{parts}" : "Total", tableFont, blackBrush,
                 new RectangleF(x + firstColumn, totalY, secondColumn - firstColumn, totalHeight), left);
             if (tag.PrefillSystemCount)
             {
-                graphics.DrawString(tag.SystemQuantity.ToString("N0"), valueFont, blackBrush,
+                graphics.DrawString(quantityRows.Sum(row => row.TotalQuantity).ToString("N0"), valueFont, blackBrush,
                     new RectangleF(x + secondColumn, totalY, width - secondColumn, totalHeight), center);
             }
             y += tableHeight;
+
+            string detailNote = parts > 1
+                ? $"Part {partIndex + 1}/{parts} | Tag total: {tag.SystemQuantity:N0} {tag.Unit}, {tag.SystemBoxes:N0} boxes"
+                : string.Empty;
+            if (quantityRows.Any(row => !row.QuantityPerBox.HasValue))
+                detailNote += (detailNote.Length > 0 ? "\n" : "") + "Verify: box quantities unavailable; count each box.";
+            graphics.DrawString(detailNote, smallFont, blackBrush,
+                new RectangleF(x + 3, y, width - 6, 20));
+            y += 20;
 
             string auditReference = string.IsNullOrWhiteSpace(tag.BatchCode)
                 ? "SF-28-AC003 (Rev. 00)"

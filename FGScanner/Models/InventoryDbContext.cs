@@ -112,6 +112,7 @@ public partial class InventoryDbContext : DbContext
             entity.Property(e => e.Unit).HasMaxLength(20).HasColumnName("unit");
             entity.Property(e => e.SystemBoxes).HasColumnName("system_boxes");
             entity.Property(e => e.SystemQuantity).HasColumnName("system_quantity");
+            entity.Property(e => e.QuantityRowsJson).HasColumnName("quantity_rows_json");
             entity.HasOne(e => e.Batch)
                 .WithMany(e => e.Tags)
                 .HasForeignKey(e => e.BatchId)

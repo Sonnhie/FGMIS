@@ -2,6 +2,7 @@ using FGScanner.DTOs;
 using FGScanner.Models;
 using FGScanner.Services;
 using FGScanner.UI;
+using FGScanner.Util;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -25,6 +26,7 @@ namespace FGScanner.Forms.Reports
         private readonly ComboBox _warehouse = new();
         private readonly ComboBox _generationMode = new();
         private readonly TextBox _rackFilter = new();
+        private readonly TextBox _rackEndFilter = new();
         private readonly TextBox _partNumberFilter = new();
         private readonly CheckBox _prefillSystemCount = new();
         private readonly Button _previewButton = new();
@@ -55,7 +57,7 @@ namespace FGScanner.Forms.Reports
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(640, 390);
+            ClientSize = new Size(640, 434);
             Font = new Font("Segoe UI", 9F);
 
             var title = new Label
@@ -73,7 +75,7 @@ namespace FGScanner.Forms.Reports
                 ForeColor = Color.DimGray,
                 Location = new Point(26, 56),
                 Size = new Size(585, 40),
-                Text = "Read-only report. Six check tags print on each A4 sheet. Balances use transaction history through the selected cutoff date; no inventory records are changed."
+                Text = "Read-only report. Six tag panels print per A4 sheet; long box lists continue on extra panels. Balances use transaction history through the cutoff date."
             };
 
             AddFieldLabel("Cutoff date", 28, 108);
@@ -91,22 +93,23 @@ namespace FGScanner.Forms.Reports
             _warehouse.Size = new Size(150, 28);
             _warehouse.SelectedIndex = 0;
 
-            AddFieldLabel("Generation", 28, 151);
+            AddFieldLabel("Print scope", 28, 151);
             _generationMode.DropDownStyle = ComboBoxStyle.DropDownList;
             _generationMode.Items.AddRange(new object[]
             {
-                "One-time (all racks)",
-                "Per rack"
+                "All racks",
+                "Selected rack only",
+                "Rack range"
             });
             _generationMode.Location = new Point(145, 147);
             _generationMode.Size = new Size(185, 28);
-            _generationMode.SelectedIndexChanged += GenerationMode_SelectedIndexChanged;
+            _generationMode.SelectedIndexChanged += PrintScope_SelectedIndexChanged;
             _generationMode.SelectedIndex = 0;
 
-            AddFieldLabel("Rack location", 350, 151);
+            AddFieldLabel("Rack / from", 350, 151);
             _rackFilter.Location = new Point(455, 147);
             _rackFilter.Size = new Size(150, 27);
-            _rackFilter.PlaceholderText = "Select Per rack";
+            _rackFilter.PlaceholderText = "Select a rack scope";
             _rackFilter.CharacterCasing = CharacterCasing.Upper;
             _rackFilter.Enabled = false;
 
@@ -116,8 +119,15 @@ namespace FGScanner.Forms.Reports
             _partNumberFilter.PlaceholderText = "Optional print filter";
             _partNumberFilter.CharacterCasing = CharacterCasing.Upper;
 
+            AddFieldLabel("Rack to", 350, 194);
+            _rackEndFilter.Location = new Point(455, 190);
+            _rackEndFilter.Size = new Size(150, 27);
+            _rackEndFilter.PlaceholderText = "Select Rack range";
+            _rackEndFilter.CharacterCasing = CharacterCasing.Upper;
+            _rackEndFilter.Enabled = false;
+
             _prefillSystemCount.AutoSize = true;
-            _prefillSystemCount.Location = new Point(350, 194);
+            _prefillSystemCount.Location = new Point(145, 238);
             _prefillSystemCount.Text = "Prefill system quantity and boxes";
             _prefillSystemCount.Checked = false;
 
@@ -125,29 +135,29 @@ namespace FGScanner.Forms.Reports
             {
                 AutoSize = false,
                 ForeColor = Color.FromArgb(150, 85, 0),
-                Location = new Point(145, 228),
+                Location = new Point(145, 272),
                 Size = new Size(455, 38),
-                Text = "Leave unchecked for blind physical counting. Product and location information will still be printed."
+                Text = "Missing box quantities show Verify. Rack ranges include both endpoints and apply to Saved Batches. Leave prefill unchecked for blind counting."
             };
 
-            _previewButton.Location = new Point(455, 288);
+            _previewButton.Location = new Point(455, 332);
             _previewButton.Size = new Size(150, 38);
             _previewButton.Text = "Generate Preview";
             _previewButton.UseVisualStyleBackColor = true;
             _previewButton.Click += PreviewButton_Click;
 
             _statusLabel.AutoEllipsis = true;
-            _statusLabel.Location = new Point(28, 297);
+            _statusLabel.Location = new Point(28, 341);
             _statusLabel.Size = new Size(405, 26);
             _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
 
-            _historyButton.Location = new Point(28, 344);
+            _historyButton.Location = new Point(28, 388);
             _historyButton.Size = new Size(130, 30);
             _historyButton.Text = "Saved Batches";
             _historyButton.UseVisualStyleBackColor = true;
             _historyButton.Click += HistoryButton_Click;
 
-            _exportButton.Location = new Point(315, 344);
+            _exportButton.Location = new Point(315, 388);
             _exportButton.Size = new Size(130, 30);
             _exportButton.Text = "Export Excel";
             _exportButton.UseVisualStyleBackColor = true;
@@ -157,7 +167,7 @@ namespace FGScanner.Forms.Reports
             var closeButton = new Button
             {
                 DialogResult = DialogResult.Cancel,
-                Location = new Point(455, 344),
+                Location = new Point(455, 388),
                 Size = new Size(150, 30),
                 Text = "Close",
                 UseVisualStyleBackColor = true
@@ -169,6 +179,7 @@ namespace FGScanner.Forms.Reports
             Controls.Add(_warehouse);
             Controls.Add(_generationMode);
             Controls.Add(_rackFilter);
+            Controls.Add(_rackEndFilter);
             Controls.Add(_partNumberFilter);
             Controls.Add(_prefillSystemCount);
             Controls.Add(blindCountNote);
@@ -177,6 +188,9 @@ namespace FGScanner.Forms.Reports
             Controls.Add(_historyButton);
             Controls.Add(_exportButton);
             Controls.Add(closeButton);
+            _rackFilter.TextChanged += PrintFilter_Changed;
+            _rackEndFilter.TextChanged += PrintFilter_Changed;
+            _partNumberFilter.TextChanged += PrintFilter_Changed;
             CancelButton = closeButton;
         }
 
@@ -196,15 +210,57 @@ namespace FGScanner.Forms.Reports
             await GenerateAndPreviewAsync();
         }
 
-        private void GenerationMode_SelectedIndexChanged(object sender, EventArgs e)
+        private void PrintScope_SelectedIndexChanged(object sender, EventArgs e)
         {
-            bool perRack = _generationMode.SelectedIndex == 1;
-            _rackFilter.Enabled = perRack;
-            _rackFilter.PlaceholderText = perRack ? "Required" : "Select Per rack";
-            if (!perRack)
+            bool hasRackScope = _generationMode.SelectedIndex > 0;
+            bool range = _generationMode.SelectedIndex == 2;
+            _rackFilter.Enabled = hasRackScope;
+            _rackEndFilter.Enabled = range;
+            _rackFilter.PlaceholderText = hasRackScope ? "e.g. R1-01 (required)" : "Select a rack scope";
+            _rackEndFilter.PlaceholderText = range ? "e.g. R1-10 (required)" : "Select Rack range";
+            if (!hasRackScope)
             {
                 _rackFilter.Clear();
             }
+            if (!range)
+                _rackEndFilter.Clear();
+            PrintFilter_Changed(sender, e);
+        }
+
+        private void PrintFilter_Changed(object sender, EventArgs e)
+        {
+            // Require a fresh preview after changing scope so Excel cannot export
+            // tags left over from a different rack selection.
+            _exportButton.Enabled = false;
+        }
+
+        private bool ValidatePrintScope()
+        {
+            if (_generationMode.SelectedIndex == 0)
+                return true;
+
+            if (string.IsNullOrWhiteSpace(_rackFilter.Text))
+            {
+                _statusLabel.ForeColor = Color.DarkOrange;
+                _statusLabel.Text = "Enter the exact rack location or the first rack of the range.";
+                _rackFilter.Focus();
+                return false;
+            }
+            if (_generationMode.SelectedIndex == 2)
+            {
+                try
+                {
+                    RackLocationRange.Parse(_rackFilter.Text, _rackEndFilter.Text);
+                }
+                catch (ArgumentException ex)
+                {
+                    _statusLabel.ForeColor = Color.DarkOrange;
+                    _statusLabel.Text = ex.Message;
+                    _rackEndFilter.Focus();
+                    return false;
+                }
+            }
+            return true;
         }
 
         private async Task GenerateAndPreviewAsync()
@@ -216,23 +272,20 @@ namespace FGScanner.Forms.Reports
 
             try
             {
-                bool perRack = _generationMode.SelectedIndex == 1;
-                if (perRack && string.IsNullOrWhiteSpace(_rackFilter.Text))
-                {
-                    _statusLabel.ForeColor = Color.DarkOrange;
-                    _statusLabel.Text = "Enter the exact rack location for Per rack generation.";
-                    _rackFilter.Focus();
+                bool perRack = _generationMode.SelectedIndex > 0;
+                if (!ValidatePrintScope())
                     return;
-                }
 
                 DateOnly cutoff = DateOnly.FromDateTime(_cutoffDate.Value.Date);
                 string rack = perRack ? _rackFilter.Text : string.Empty;
+                string rackEnd = _generationMode.SelectedIndex == 2 ? _rackEndFilter.Text : null;
                 InventoryCheckTagBatchData batch;
                 var existing = await _tagService.FindLatestBatchAsync(
                     cutoff,
                     _warehouse.Text,
                     perRack,
-                    rack);
+                    rack,
+                    rackEndLocation: rackEnd);
 
                 if (existing != null)
                 {
@@ -263,7 +316,8 @@ namespace FGScanner.Forms.Reports
                             perRack,
                             rack,
                             _prefillSystemCount.Checked,
-                            _userId);
+                            _userId,
+                            rackEndLocation: rackEnd);
                 }
                 else
                 {
@@ -273,23 +327,11 @@ namespace FGScanner.Forms.Reports
                         perRack,
                         rack,
                         _prefillSystemCount.Checked,
-                        _userId);
+                        _userId,
+                        rackEndLocation: rackEnd);
                 }
 
-                _tags = ApplyPartNumberPrintFilter(batch.Tags);
-
-                if (_tags.Count == 0)
-                {
-                    _statusLabel.ForeColor = Color.DarkOrange;
-                    _statusLabel.Text = "The saved batch has no tags matching the optional part-number print filter.";
-                    return;
-                }
-
-                _statusLabel.ForeColor = Color.FromArgb(0, 110, 70);
-                _statusLabel.Text =
-                    $"Batch {batch.BatchCode}: showing {_tags.Count:N0} of {batch.Tags.Count:N0} saved tags.";
-                _exportButton.Enabled = true;
-                ShowPrintPreview();
+                PreviewBatch(batch);
             }
             catch (Exception ex)
             {
@@ -311,8 +353,12 @@ namespace FGScanner.Forms.Reports
         private async void HistoryButton_Click(object sender, EventArgs e)
         {
             _historyButton.Enabled = false;
+            _exportButton.Enabled = false;
             try
             {
+                if (!ValidatePrintScope())
+                    return;
+
                 using var history = new MonthEndCheckTagHistoryForm(_tagService);
                 if (history.ShowDialog(this) != DialogResult.OK)
                 {
@@ -321,12 +367,7 @@ namespace FGScanner.Forms.Reports
 
                 InventoryCheckTagBatchData batch =
                     await _tagService.LoadBatchAsync(history.SelectedBatchId);
-                _tags = batch.Tags;
-                _statusLabel.ForeColor = Color.FromArgb(0, 110, 70);
-                _statusLabel.Text =
-                    $"Reprinting {batch.BatchCode}, revision {batch.Revision}, {_tags.Count:N0} tags.";
-                _exportButton.Enabled = true;
-                ShowPrintPreview();
+                PreviewBatch(batch);
             }
             catch (Exception ex)
             {
@@ -402,14 +443,38 @@ namespace FGScanner.Forms.Reports
             }
         }
 
-        private List<InventoryCheckTagData> ApplyPartNumberPrintFilter(
+        private List<InventoryCheckTagData> ApplyPrintFilters(
             IEnumerable<InventoryCheckTagData> tags)
         {
+            string rack = _rackFilter.Text.Trim();
+            var range = _generationMode.SelectedIndex == 2
+                ? RackLocationRange.Parse(rack, _rackEndFilter.Text)
+                : null;
             string partNumber = _partNumberFilter.Text.Trim();
             return tags
+                .Where(tag => range != null ? range.Contains(tag.RackLocation) :
+                              _generationMode.SelectedIndex != 1 ||
+                              string.Equals(tag.RackLocation?.Trim(), rack, StringComparison.OrdinalIgnoreCase))
                 .Where(tag => string.IsNullOrWhiteSpace(partNumber) ||
                               tag.PartNumber.Contains(partNumber, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+        }
+
+        private void PreviewBatch(InventoryCheckTagBatchData batch)
+        {
+            _tags = ApplyPrintFilters(batch.Tags);
+            _exportButton.Enabled = _tags.Count > 0;
+            if (_tags.Count == 0)
+            {
+                _statusLabel.ForeColor = Color.DarkOrange;
+                _statusLabel.Text = "No saved tags match the selected rack and part-number filters.";
+                return;
+            }
+
+            _statusLabel.ForeColor = Color.FromArgb(0, 110, 70);
+            _statusLabel.Text =
+                $"Batch {batch.BatchCode}: showing {_tags.Count:N0} of {batch.Tags.Count:N0} saved tags.";
+            ShowPrintPreview();
         }
 
         private void ShowPrintPreview()

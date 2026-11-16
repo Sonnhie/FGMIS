@@ -321,7 +321,7 @@
             // statusStrip1
             // 
             statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripProgressBar1, toolStripStatusLabel1 });
-            statusStrip1.Location = new System.Drawing.Point(0, 572);
+            statusStrip1.Location = new System.Drawing.Point(0, 580);
             statusStrip1.Name = "statusStrip1";
             statusStrip1.Padding = new System.Windows.Forms.Padding(1, 0, 10, 0);
             statusStrip1.Size = new System.Drawing.Size(980, 22);
@@ -368,7 +368,7 @@
             Controls.Add(groupBox1);
             Font = new System.Drawing.Font("Bahnschrift Condensed", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
             Name = "ShipmentReport";
-            Size = new System.Drawing.Size(980, 594);
+            Size = new System.Drawing.Size(980, 602);
             groupBox1.ResumeLayout(false);
             groupBox1.PerformLayout();
             groupBox2.ResumeLayout(false);

@@ -15,6 +15,7 @@ public class InventoryCountTagSnapshot
     public string Unit { get; set; } = "PC";
     public int SystemBoxes { get; set; }
     public int SystemQuantity { get; set; }
+    public string QuantityRowsJson { get; set; }
 
     public virtual InventoryCountBatch Batch { get; set; }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace FGScanner.DTOs
 {
@@ -18,6 +19,7 @@ namespace FGScanner.DTOs
         public int ClassCode { get; set; } = 1;
         public int SystemBoxes { get; set; }
         public int SystemQuantity { get; set; }
+        public List<InventoryCheckTagQuantityRow> QuantityRows { get; set; } = new();
         public bool PrefillSystemCount { get; set; }
         public string GeneratedBy { get; set; } = string.Empty;
 
