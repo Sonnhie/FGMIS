@@ -1,4 +1,4 @@
-﻿namespace FGScanner
+namespace FGScanner
 {
     partial class MainForm
     {
@@ -378,8 +378,8 @@
             // 
             // MainForm
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             ClientSize = new System.Drawing.Size(980, 659);
             ControlBox = false;
             Controls.Add(panel1);

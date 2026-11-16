@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.DataEntry
+namespace FGScanner.Forms.DataEntry
 {
     partial class ChangeLocations
     {
@@ -241,7 +241,8 @@
             // 
             // ChangeLocations
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             Controls.Add(RackTable);
             Controls.Add(groupBox2);
             Controls.Add(groupBox1);

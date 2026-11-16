@@ -1,4 +1,4 @@
-﻿namespace FGScanner
+namespace FGScanner
 {
     partial class Viewer
     {
@@ -202,8 +202,8 @@
             // 
             // Viewer
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             ClientSize = new System.Drawing.Size(1054, 703);
             Controls.Add(panel1);
             Controls.Add(panel2);

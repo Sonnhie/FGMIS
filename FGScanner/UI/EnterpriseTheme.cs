@@ -18,7 +18,7 @@ namespace FGScanner.UI
 
         private static readonly Font StandardFont = new("Segoe UI", 9F, FontStyle.Regular);
         private static readonly Font EmphasisFont = new("Segoe UI Semibold", 9F, FontStyle.Bold);
-        private static readonly Font SectionFont = new("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+        private static readonly Font SectionFont = new("Segoe UI Semibold", 11F, FontStyle.Bold);
 
         private static readonly Color Canvas = Color.FromArgb(244, 247, 251);
         private static readonly Color Surface = Color.White;
@@ -54,6 +54,7 @@ namespace FGScanner.UI
             root.SuspendLayout();
             try
             {
+                EnterpriseLayout.Apply(root);
                 ApplyRecursive(root);
             }
             finally
@@ -100,7 +101,11 @@ namespace FGScanner.UI
 
             if (control.Font.Name.Equals("Bahnschrift Condensed", StringComparison.OrdinalIgnoreCase))
             {
-                control.Font = StandardFont;
+                Font original = control.Font;
+                control.Font = control is Label
+                    ? new Font(original.Bold || original.Size >= 13F ? "Segoe UI Semibold" : "Segoe UI",
+                        original.Size, original.Style)
+                    : StandardFont;
             }
 
             switch (control)
@@ -113,6 +118,12 @@ namespace FGScanner.UI
                     break;
                 case TextBox textBox:
                     StyleTextBox(textBox);
+                    break;
+                case RichTextBox richTextBox:
+                    richTextBox.Font = StandardFont;
+                    richTextBox.BackColor = Surface;
+                    richTextBox.ForeColor = TextPrimary;
+                    richTextBox.BorderStyle = BorderStyle.FixedSingle;
                     break;
                 case ComboBox comboBox:
                     StyleComboBox(comboBox);
@@ -127,10 +138,10 @@ namespace FGScanner.UI
                     StyleGroupBox(groupBox);
                     break;
                 case FlowLayoutPanel flowPanel:
-                    flowPanel.BackColor = Canvas;
+                    flowPanel.BackColor = control.Parent?.BackColor ?? Canvas;
                     break;
                 case TableLayoutPanel tablePanel:
-                    tablePanel.BackColor = Canvas;
+                    tablePanel.BackColor = control.Parent?.BackColor ?? Canvas;
                     break;
                 case Panel panel:
                     StylePanel(panel);
@@ -193,29 +204,33 @@ namespace FGScanner.UI
             button.FlatAppearance.BorderSize = 0;
             button.Font = EmphasisFont;
             button.Cursor = Cursors.Hand;
-            button.MinimumSize = Size.Empty;
-            button.Padding = new Padding(4, 0, 4, 0);
-            button.AutoEllipsis = true;
-            FitButtonText(button);
+            button.Padding = button.Text.Length == 1 ? Padding.Empty : new Padding(10, 0, 10, 0);
+            button.AutoEllipsis = false;
+            button.AutoSize = true;
+            button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            SizeButton(button);
+            button.TextChanged += (_, _) => SizeButton(button);
             button.Resize += (_, _) => ApplyRoundedRegion(button, 7);
             ApplyRoundedRegion(button, 7);
+            button.EnabledChanged += (_, _) => UpdateButtonEnabledAppearance(button);
 
             string text = button.Text ?? string.Empty;
             string name = button.Name ?? string.Empty;
             string token = $"{text} {name}".ToUpperInvariant();
 
-            if (token.Contains("DELETE") || token.Contains("DEDUCT") || token.Contains("REMOVE") || token.Equals("OUT") 
-                || token.Equals("UPLOAD") || token.Equals("GENERATE"))
+            if (button.Tag is ButtonRole.Danger || token.Contains("DELETE") || token.Contains("DEDUCT") || token.Contains("REMOVE"))
             {
                 button.BackColor = Danger;
                 button.ForeColor = Color.White;
                 button.FlatAppearance.MouseOverBackColor = DangerHover;
                 button.FlatAppearance.MouseDownBackColor = DangerHover;
+                UpdateButtonEnabledAppearance(button);
                 return;
             }
 
-            if (token.Contains("CLEAR") || token.Contains("PREV") || token.Contains("NEXT") ||
-                token.Contains("SELECT FILE") || token.Contains("CLOSE") || token.Contains("CANCEL"))
+            if (button.Tag is ButtonRole.Secondary || (button.Tag is not ButtonRole.Primary &&
+                (token.Contains("CLEAR") || token.Contains("PREV") || token.Contains("NEXT") ||
+                 token.Contains("SELECT FILE") || token.Contains("CLOSE") || token.Contains("CANCEL"))))
             {
                 button.BackColor = Secondary;
                 button.ForeColor = Primary;
@@ -223,6 +238,7 @@ namespace FGScanner.UI
                 button.FlatAppearance.BorderColor = Border;
                 button.FlatAppearance.MouseOverBackColor = SecondaryHover;
                 button.FlatAppearance.MouseDownBackColor = SecondaryHover;
+                UpdateButtonEnabledAppearance(button);
                 return;
             }
 
@@ -230,40 +246,54 @@ namespace FGScanner.UI
             button.ForeColor = Color.White;
             button.FlatAppearance.MouseOverBackColor = PrimaryHover;
             button.FlatAppearance.MouseDownBackColor = PrimaryHover;
+            UpdateButtonEnabledAppearance(button);
         }
 
-        private static void FitButtonText(Button button)
+        private static void UpdateButtonEnabledAppearance(Button button)
+        {
+            if (!button.Enabled)
+            {
+                button.BackColor = Color.FromArgb(230, 235, 241);
+                button.ForeColor = TextMuted;
+                return;
+            }
+            string token = (button.Text + " " + button.Name).ToUpperInvariant();
+            bool danger = button.Tag is ButtonRole.Danger || token.Contains("DELETE") ||
+                token.Contains("DEDUCT") || token.Contains("REMOVE");
+            bool secondary = button.FlatAppearance.BorderSize == 1;
+            button.BackColor = danger ? Danger : secondary ? Secondary : Primary;
+            button.ForeColor = secondary && !danger ? Primary : Color.White;
+        }
+
+        public enum ButtonRole { Primary, Secondary, Danger }
+
+        private static void SizeButton(Button button)
         {
             if (string.IsNullOrWhiteSpace(button.Text) || button.Width <= 0)
             {
                 return;
             }
 
-            int availableWidth = Math.Max(1, button.ClientSize.Width - button.Padding.Horizontal - 6);
-            foreach (float size in new[] { 9F, 8.5F, 8F, 7.5F })
-            {
-                Font candidate = new("Segoe UI Semibold", size, FontStyle.Bold);
-                Size measured = TextRenderer.MeasureText(
-                    button.Text,
-                    candidate,
-                    Size.Empty,
-                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-
-                if (measured.Width <= availableWidth)
-                {
-                    button.Font = candidate;
-                    return;
-                }
-
-                candidate.Dispose();
-            }
+            int minimumWidth = button.Text.Length == 1 ? 32 : 80;
+            float scale = button.DeviceDpi / 96F;
+            int textWidth = TextRenderer.MeasureText(button.Text, button.Font, Size.Empty,
+                TextFormatFlags.SingleLine).Width + button.Padding.Horizontal + 8;
+            button.MinimumSize = new Size(
+                button.Name == "BtnSignIn" ? (int)(255 * scale) : Math.Max((int)(minimumWidth * scale), textWidth),
+                (int)((button.Name == "BtnSignIn" ? 40 : 32) * scale));
         }
 
         private static void StyleTextBox(TextBox textBox)
         {
             textBox.Font = StandardFont;
-            textBox.BackColor = textBox.ReadOnly ? Color.FromArgb(238, 242, 247) : Surface;
-            textBox.ForeColor = TextPrimary;
+            void UpdateState()
+            {
+                textBox.BackColor = !textBox.Enabled || textBox.ReadOnly ? Color.FromArgb(238, 242, 247) : Surface;
+                textBox.ForeColor = textBox.Enabled ? TextPrimary : TextMuted;
+            }
+            UpdateState();
+            textBox.EnabledChanged += (_, _) => UpdateState();
+            textBox.ReadOnlyChanged += (_, _) => UpdateState();
             textBox.BorderStyle = BorderStyle.FixedSingle;
         }
 
@@ -380,13 +410,11 @@ namespace FGScanner.UI
             grid.AllowUserToResizeColumns = true;
 
             int totalComfortableWidth = 0;
-            int visibleCount = 0;
 
             foreach (DataGridViewColumn col in grid.Columns)
             {
                 if (!col.Visible) continue;
 
-                visibleCount++;
                 int minColWidth = GetColumnComfortableMinWidth(col);
                 col.MinimumWidth = Math.Max(col.MinimumWidth, minColWidth);
                 totalComfortableWidth += col.MinimumWidth;
@@ -394,10 +422,9 @@ namespace FGScanner.UI
 
             int availableWidth = grid.ClientSize.Width;
 
-            // When columns total more than available width, or when there are 6+ columns,
-            // ensure 'Fill' doesn't crush columns into tiny unreadable slivers.
-            // By switching to None or retaining minimum widths, horizontal scrolling activates!
-            if (totalComfortableWidth > availableWidth || visibleCount >= 6)
+            // Keep flexible columns when their actual minima fit. Column count alone
+            // does not justify forcing a table to scroll horizontally.
+            if (totalComfortableWidth > availableWidth)
             {
                 foreach (DataGridViewColumn col in grid.Columns)
                 {
@@ -418,11 +445,20 @@ namespace FGScanner.UI
 
         private static int GetColumnComfortableMinWidth(DataGridViewColumn col)
         {
+            // An explicit screen-specific minimum takes precedence over heuristics.
+            if (col.MinimumWidth > 5)
+                return col.MinimumWidth;
+
             string name = (col.HeaderText ?? col.Name ?? string.Empty).ToUpperInvariant();
+
+            if (name == "REVISION" || name == "TAGS") return 55;
+            if (name == "WAREHOUSE") return 75;
+            if (name == "CUTOFF") return 95;
+            if (name == "SCOPE") return 180;
 
             if (name.Contains("DATE") || name.Contains("TIME"))
             {
-                return 120;
+                return 100;
             }
             if (name.Contains("CONTROL") || name.Contains("TRANSACTION") || name.Contains("SHIPMENT") || name.Contains("RETURN"))
             {
@@ -442,18 +478,18 @@ namespace FGScanner.UI
             }
             if (name.Contains("QUANTITY") || name.Contains("QTY") || name.Contains("BOX") || name.Contains("PPS") || name.Contains("STOCK"))
             {
-                return 95;
+                return 75;
             }
             if (name.Contains("VERSION") || name.Contains("VER"))
             {
-                return 95;
+                return 80;
             }
             if (col is DataGridViewButtonColumn)
             {
                 return 90;
             }
 
-            return 105;
+            return Math.Clamp(TextRenderer.MeasureText(col.HeaderText, EmphasisFont).Width + 20, 64, 180);
         }
 
         private static void StylePanel(Panel panel)
@@ -461,7 +497,6 @@ namespace FGScanner.UI
             if (IsNavigationHeader(panel))
             {
                 panel.BackColor = Navigation;
-                panel.Height = Math.Max(panel.Height, 52);
                 return;
             }
 
@@ -484,7 +519,8 @@ namespace FGScanner.UI
         {
             return panel != null &&
                    panel.Dock == DockStyle.Top &&
-                   (panel.Name.Equals("panel2", StringComparison.OrdinalIgnoreCase) || panel.Height <= 64);
+                    (panel.Name.Equals("panel2", StringComparison.OrdinalIgnoreCase) ||
+                     panel.Name == "RackHeader" || panel.Name == "NavigationHeader");
         }
 
         private static void PaintSurfaceBorder(object sender, PaintEventArgs eventArgs)
@@ -574,11 +610,10 @@ namespace FGScanner.UI
 
         private static void StyleLabel(Label label)
         {
-            if (label.Parent is Panel parentPanel && IsNavigationHeader(parentPanel))
+            if (IsInsideNavigation(label))
             {
                 label.ForeColor = Color.White;
                 label.BackColor = Color.Transparent;
-                label.Font = label.Font.Bold ? EmphasisFont : StandardFont;
                 return;
             }
 
@@ -590,7 +625,9 @@ namespace FGScanner.UI
             if (label.Font.Size >= 13F)
             {
                 label.Font = new Font("Segoe UI Semibold", label.Font.Size, FontStyle.Bold);
-                label.ForeColor = Navigation;
+                if (label.ForeColor.ToArgb() == Color.Black.ToArgb() ||
+                    label.ForeColor.ToArgb() == SystemColors.ControlText.ToArgb())
+                    label.ForeColor = Navigation;
                 return;
             }
 
@@ -599,6 +636,16 @@ namespace FGScanner.UI
             {
                 label.ForeColor = TextPrimary;
             }
+        }
+
+        private static bool IsInsideNavigation(Control control)
+        {
+            for (Control parent = control.Parent; parent != null; parent = parent.Parent)
+            {
+                if (parent.Name == "RackSearchPanel") return false;
+                if (parent is Panel panel && IsNavigationHeader(panel)) return true;
+            }
+            return false;
         }
 
         private static void StyleGroupBox(GroupBox groupBox)
@@ -721,6 +768,7 @@ namespace FGScanner.UI
                    color.ToArgb() == SystemColors.ButtonFace.ToArgb() ||
                    color.ToArgb() == SystemColors.Window.ToArgb() ||
                    color.ToArgb() == Color.White.ToArgb() ||
+                    color.ToArgb() == Canvas.ToArgb() ||
                    color.ToArgb() == Color.WhiteSmoke.ToArgb();
         }
 

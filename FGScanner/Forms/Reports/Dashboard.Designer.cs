@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.DataEntry
+namespace FGScanner.Forms.DataEntry
 {
     partial class Dashboard
     {
@@ -315,7 +315,8 @@
             // 
             // Dashboard
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             Controls.Add(label2);
             Controls.Add(SlowmovingTable);
             Controls.Add(cartesianChart1);

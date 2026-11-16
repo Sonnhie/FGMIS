@@ -230,9 +230,11 @@ namespace FGScanner.Forms.Reports
         {
             try
             {
-                var result = MessageBox.Show("Are you sure you want to cancel this shipment?", "Cancel Shipment");
+                var result = MessageBox.Show(this,
+                    "Are you sure you want to cancel this shipment?", "Cancel Shipment",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
 
-                if (result == DialogResult.OK)
+                if (result == DialogResult.Yes)
                 {
                     var (isSuccess, Message) = await _service.CancelShipment(controlnumber, _userid);
 

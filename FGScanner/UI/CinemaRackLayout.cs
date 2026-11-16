@@ -10,9 +10,9 @@ namespace FGScanner.UI
     {
         private const int PreferredRackHeight = 140;
         private const int RacksPerRow = 2;
-        private static readonly Font FullSeatFont = new Font("Segoe UI", 7F, FontStyle.Regular);
-        private static readonly Font CompactSeatFont = new Font("Segoe UI", 6.5F, FontStyle.Regular);
-        private static readonly Font NumberSeatFont = new Font("Segoe UI", 7F, FontStyle.Regular);
+        private static readonly Font FullSeatFont = new Font("Segoe UI", 9F, FontStyle.Regular);
+        private static readonly Font CompactSeatFont = new Font("Segoe UI", 9F, FontStyle.Regular);
+        private static readonly Font NumberSeatFont = new Font("Segoe UI", 9F, FontStyle.Regular);
 
         public static void Build(
             FlowLayoutPanel host,
@@ -88,23 +88,25 @@ namespace FGScanner.UI
                         }
 
                         int height = Math.Max(1, host.ClientSize.Height - host.Padding.Vertical);
-                        int columns = CalculateColumnCount(racks.Length);
+                        int minimumRackWidth = (int)Math.Ceiling((rackConfig.Values.Max(config => config.cols) * 32 + 16) * dpiScale);
+                        int columns = Math.Clamp(width / minimumRackWidth, 1, Math.Min(RacksPerRow, racks.Length));
                         int rows = (int)Math.Ceiling((double)racks.Length / columns);
-                        int minimumRackHeight = Math.Max(90, (int)Math.Round(PreferredRackHeight * dpiScale));
+                        int minimumRackHeight = (int)Math.Ceiling(
+                            Math.Max(PreferredRackHeight, rackConfig.Values.Max(config => config.rows) * 32 + 36) * dpiScale);
                         bool needsVerticalScroll = rows * minimumRackHeight > height;
 
                         if (needsVerticalScroll)
                         {
                             width = Math.Max(1, width - SystemInformation.VerticalScrollBarWidth - 2);
-                            columns = CalculateColumnCount(racks.Length);
+                            columns = Math.Clamp(width / minimumRackWidth, 1, Math.Min(RacksPerRow, racks.Length));
                             rows = (int)Math.Ceiling((double)racks.Length / columns);
                         }
 
                         int gridHeight = Math.Max(height, rows * minimumRackHeight);
-                        host.AutoScrollMinSize = needsVerticalScroll
-                            ? new Size(0, gridHeight)
-                            : Size.Empty;
-                        cinemaGrid.Size = new Size(width, gridHeight);
+                        int gridWidth = Math.Max(width, columns * minimumRackWidth);
+                        host.AutoScrollMinSize = new Size(gridWidth > width ? gridWidth : 0,
+                            needsVerticalScroll ? gridHeight : 0);
+                        cinemaGrid.Size = new Size(gridWidth, gridHeight);
 
                         ConfigureGrid(cinemaGrid, columns, racks.Length);
                     });
@@ -210,12 +212,12 @@ namespace FGScanner.UI
 
         private static void UpdateSeatCaption(Button seat, int row, int column, string location)
         {
-            if (seat.Width >= 62 && seat.Height >= 24)
+            if (seat.Width >= TextRenderer.MeasureText(location, FullSeatFont).Width + 8 && seat.Height >= 24)
             {
                 seat.Text = location;
                 seat.Font = FullSeatFont;
             }
-            else if (seat.Width >= 27 && seat.Height >= 17)
+            else if (seat.Width >= TextRenderer.MeasureText($"{row}-{column}", CompactSeatFont).Width + 6)
             {
                 seat.Text = $"{row}-{column}";
                 seat.Font = CompactSeatFont;

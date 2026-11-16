@@ -1,4 +1,4 @@
-﻿namespace FGScanner
+namespace FGScanner
 {
     partial class ProductMasterlist
     {
@@ -178,8 +178,8 @@
             // 
             // ProductMasterlist
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             BackColor = System.Drawing.Color.White;
             ClientSize = new System.Drawing.Size(636, 396);
             Controls.Add(label5);

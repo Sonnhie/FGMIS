@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.Reports
+namespace FGScanner.Forms.Reports
 {
     partial class ShipmentReport
     {
@@ -355,7 +355,8 @@
             // 
             // ShipmentReport
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             Controls.Add(ExportExcel);
             Controls.Add(statusStrip1);
             Controls.Add(CancelShipmentButton);

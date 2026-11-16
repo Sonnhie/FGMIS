@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.DataEntry
+namespace FGScanner.Forms.DataEntry
 {
     partial class WarehouseReturn
     {
@@ -351,7 +351,8 @@
             // 
             // WarehouseReturn
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             Controls.Add(statusStrip1);
             Controls.Add(ReturnTable);
             Controls.Add(groupBox3);

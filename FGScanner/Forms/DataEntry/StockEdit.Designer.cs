@@ -1,4 +1,4 @@
-﻿namespace FGScanner
+namespace FGScanner
 {
     partial class StockEdit
     {
@@ -320,7 +320,8 @@
             // 
             // StockEdit
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             ClientSize = new System.Drawing.Size(622, 368);
             Controls.Add(Qtytxt);
             Controls.Add(label10);

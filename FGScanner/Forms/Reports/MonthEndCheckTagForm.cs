@@ -57,7 +57,9 @@ namespace FGScanner.Forms.Reports
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            ClientSize = new Size(640, 434);
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(640, 454);
             Font = new Font("Segoe UI", 9F);
 
             var title = new Label
@@ -135,21 +137,22 @@ namespace FGScanner.Forms.Reports
             {
                 AutoSize = false,
                 ForeColor = Color.FromArgb(150, 85, 0),
-                Location = new Point(145, 272),
-                Size = new Size(455, 38),
+                Location = new Point(28, 272),
+                Size = new Size(577, 42),
                 Text = "Missing box quantities show Verify. Rack ranges include both endpoints and apply to Saved Batches. Leave prefill unchecked for blind counting."
             };
 
             _previewButton.Location = new Point(455, 332);
             _previewButton.Size = new Size(150, 38);
             _previewButton.Text = "Generate Preview";
+            _previewButton.Tag = EnterpriseTheme.ButtonRole.Primary;
             _previewButton.UseVisualStyleBackColor = true;
             _previewButton.Click += PreviewButton_Click;
 
-            _statusLabel.AutoEllipsis = true;
-            _statusLabel.Location = new Point(28, 341);
-            _statusLabel.Size = new Size(405, 26);
-            _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
+            _statusLabel.AutoEllipsis = false;
+            _statusLabel.Location = new Point(28, 324);
+            _statusLabel.Size = new Size(577, 56);
+            _statusLabel.TextAlign = ContentAlignment.TopLeft;
 
             _historyButton.Location = new Point(28, 388);
             _historyButton.Size = new Size(130, 30);
@@ -188,6 +191,20 @@ namespace FGScanner.Forms.Reports
             Controls.Add(_historyButton);
             Controls.Add(_exportButton);
             Controls.Add(closeButton);
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom, AutoSize = true, WrapContents = true,
+                Padding = new Padding(24, 8, 24, 16)
+            };
+            closeButton.Width = 100;
+            foreach (var button in new[] { _historyButton, _exportButton, _previewButton, closeButton })
+            {
+                button.Height = 36;
+                button.Margin = new Padding(0, 0, 8, 0);
+                actions.Controls.Add(button);
+            }
+            Controls.Add(actions);
+            actions.BringToFront();
             _rackFilter.TextChanged += PrintFilter_Changed;
             _rackEndFilter.TextChanged += PrintFilter_Changed;
             _partNumberFilter.TextChanged += PrintFilter_Changed;

@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.DataEntry
+namespace FGScanner.Forms.DataEntry
 {
     partial class Incoming
     {
@@ -277,7 +277,8 @@
             // 
             // Incoming
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             AutoSize = true;
             Controls.Add(statusStrip1);
             Controls.Add(RackTable);

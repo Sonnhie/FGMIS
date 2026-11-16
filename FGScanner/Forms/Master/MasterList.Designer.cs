@@ -1,4 +1,4 @@
-﻿namespace FGScanner.Forms.Master
+namespace FGScanner.Forms.Master
 {
     partial class MasterList
     {
@@ -124,7 +124,8 @@
             // 
             // MasterList
             // 
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             Controls.Add(BtnPrev);
             Controls.Add(BtnNext);
             Controls.Add(LblPage);
