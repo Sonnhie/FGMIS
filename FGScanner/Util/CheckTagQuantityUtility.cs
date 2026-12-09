@@ -26,9 +26,16 @@ namespace FGScanner.Util
 
         public static List<InventoryCheckTagQuantityRow> GetRows(InventoryCheckTagData tag)
         {
+            if (tag.SystemBoxes == 1 && tag.SystemQuantity > 0)
+            {
+                return new()
+                {
+                    new() { QuantityPerBox = tag.SystemQuantity, Boxes = 1, TotalQuantity = tag.SystemQuantity }
+                };
+            }
+
             var rows = tag.QuantityRows;
-            // Old snapshots have only totals. Never invent box contents from an average,
-            // even when that average happens to be a whole number.
+            // A whole-number average can hide mixed contents when there are multiple boxes.
             if (rows == null || rows.Count == 0 || rows.Any(row => row == null ||
                 row.Boxes < 0 || row.TotalQuantity <= 0 ||
                 (row.QuantityPerBox.HasValue && (row.QuantityPerBox <= 0 || row.Boxes <= 0 ||

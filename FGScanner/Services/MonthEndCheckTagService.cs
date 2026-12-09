@@ -463,18 +463,17 @@ END;";
                         pps,
                         string.Empty);
 
-                    // Only individual-box movements establish box contents. Even a bulk
-                    // total divisible by the product PPS could contain mixed boxes.
-                    // Bulk movements and unmatched OUT quantities therefore require
-                    // verification rather than inventing a uniform box breakdown.
+                    // Use the recorded quantity for individual boxes. For bulk movements,
+                    // the quantity and box count must agree with the product's master PPS.
                     bool hasUnknownMovement = balance.Movements.Any(movement =>
-                        movement.Boxes != 1);
+                        movement.Boxes != 1 && (movement.Boxes <= 0 || pps <= 0 ||
+                            movement.Quantity != (long)movement.Boxes * pps));
                     var rows = hasUnknownMovement
                         ? CheckTagQuantityUtility.MissingDetails(balance.Quantity, boxes)
                         : CheckTagQuantityUtility.GroupRows(balance.Movements.Select(movement =>
                             new InventoryCheckTagQuantityRow
                             {
-                                QuantityPerBox = movement.Quantity,
+                                QuantityPerBox = movement.Quantity / movement.Boxes,
                                 Boxes = movement.Boxes * movement.NetMovements,
                                 TotalQuantity = movement.Quantity * movement.NetMovements
                             }));

@@ -113,12 +113,15 @@ public class MonthEndCheckTagServiceTests
         Assert.Equal(2, secondBatch.Revision);
         Assert.Equal(200, savedFirstTag.SystemQuantity);
         var savedRow = Assert.Single(savedFirstTag.QuantityRows);
-        Assert.Null(savedRow.QuantityPerBox);
+        Assert.Equal(100, savedRow.QuantityPerBox);
         Assert.Equal(2, savedRow.Boxes);
         Assert.Equal(200, savedRow.TotalQuantity);
         Assert.Equal(firstTag.TagNumber, savedFirstTag.TagNumber);
         Assert.Equal(firstBatch.BatchCode, savedFirstTag.BatchCode);
         Assert.Equal(100, secondTag.SystemQuantity);
+        var revisedRow = Assert.Single(CheckTagQuantityUtility.GetRows(secondTag));
+        Assert.Equal(100, revisedRow.QuantityPerBox);
+        Assert.Equal(1, revisedRow.Boxes);
         Assert.Equal("260910001", firstTag.TagNumber);
         Assert.Equal("260910002", secondTag.TagNumber);
         Assert.Equal(9, firstTag.TagNumber.Length);
@@ -200,7 +203,6 @@ public class MonthEndCheckTagServiceTests
     [Theory]
     [InlineData(12600, 19)]
     [InlineData(200, 2)]
-    [InlineData(1260, 2)]
     [InlineData(75, 0)]
     public async Task GenerateAsync_UnknownBulkContentsFlaggedWithoutChangingStock(int quantity, int boxes)
     {
@@ -218,6 +220,47 @@ public class MonthEndCheckTagServiceTests
         Assert.Equal(boxes, row.Boxes);
         Assert.Equal(quantity, row.TotalQuantity);
         Assert.Equal(quantity, tag.SystemQuantity);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_ExactPpsBulkMovementPreservesRecordedMixedBoxes()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 200, 2, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("IN", 120, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("IN", 80, 1, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        var rows = CheckTagQuantityUtility.GetRows(tag);
+        Assert.Equal(new int?[] { 120, 100, 80 }, rows.Select(row => row.QuantityPerBox));
+        Assert.Equal(new[] { 1, 2, 1 }, rows.Select(row => row.Boxes));
+        Assert.Equal(400, tag.SystemQuantity);
+        Assert.Equal(4, tag.SystemBoxes);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_NetExactPpsWithUnmatchedMovementsStillRequiresVerification()
+    {
+        await using var context = CreateContext();
+        context.Products.Add(CreateProduct("PART-001", "Finished Part", 100));
+        context.TransactionHistories.AddRange(
+            CreateHistory("IN", 400, 4, new DateTime(2026, 9, 1), "WH1", "RACK-A", "9151"),
+            CreateHistory("OUT", 80, 1, new DateTime(2026, 9, 2), "WH1", "RACK-A", "9151"),
+            CreateHistory("OUT", 120, 1, new DateTime(2026, 9, 2), "WH1", "RACK-A", "9151"));
+        await context.SaveChangesAsync();
+
+        var tag = Assert.Single(await new MonthEndCheckTagService(context).GenerateAsync(
+            new DateOnly(2026, 9, 30), "WH1", "", "", true, "tester"));
+
+        var row = Assert.Single(CheckTagQuantityUtility.GetRows(tag));
+        Assert.Null(row.QuantityPerBox);
+        Assert.Equal(2, row.Boxes);
+        Assert.Equal(200, row.TotalQuantity);
     }
 
     [Fact]

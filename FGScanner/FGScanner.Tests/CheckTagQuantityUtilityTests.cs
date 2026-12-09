@@ -20,6 +20,23 @@ public class CheckTagQuantityUtilityTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetRows_OneBoxUsesTheSavedTotalAsQuantityPerBox(bool hasSavedVerifyRow)
+    {
+        var tag = new InventoryCheckTagData { SystemQuantity = 1260, SystemBoxes = 1 };
+        if (hasSavedVerifyRow)
+        {
+            tag.QuantityRows = CheckTagQuantityUtility.MissingDetails(1260, 1);
+        }
+
+        var row = Assert.Single(CheckTagQuantityUtility.GetRows(tag));
+        Assert.Equal(1260, row.QuantityPerBox);
+        Assert.Equal(1, row.Boxes);
+        Assert.Equal(1260, row.TotalQuantity);
+    }
+
+    [Theory]
     [InlineData(663, 19, 12597)]
     [InlineData(663, 19, 12600)]
     [InlineData(630, 20, 12600)]

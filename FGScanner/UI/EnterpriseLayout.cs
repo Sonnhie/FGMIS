@@ -437,9 +437,9 @@ namespace FGScanner.UI
 
             public void ArrangeShipments()
             {
-                Fields("groupBox2", new[] { ("DPI file", "DPITextBox", "DPIFileButton") }, "DPIClearButton");
-                Fields("groupBox1", new[] { ("Warehouse", "WarehouseComboBox", (string)null),
-                    ("Market code", "MarketCode", (string)null), ("FG file", "FileTextbox", "SelectFileButton") },
+                Fields("groupBox2", [("DPI file", "DPITextBox", "DPIFileButton")], "DPIClearButton");
+                Fields("groupBox1", [ ("Warehouse", "WarehouseComboBox", (string)null),
+                    ("Market code", "MarketCode", (string)null), ("FG file", "FileTextbox", "SelectFileButton") ],
                     "UploadItemButton", "GeneratePackingListBtn", "ClearButton");
                 var summary = PrepareGroup(Group("groupBox3"), 3);
                 summary.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
